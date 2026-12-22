@@ -1,0 +1,15 @@
+{
+  "entity.betsy.betsy": "Betsy",
+  "item.betsy.keeper_mask": "Keeper's Mask",
+  "item.betsy.betsy_spawn_egg": "Betsy Spawn Egg",
+  "commands.betsy.stage": "Betsy stage: %s",
+  "commands.betsy.no_place": "No place nearby for her to appear",
+  "subtitles.betsy.step": "Iron legs creak",
+  "subtitles.betsy.ticking": "Clockwork ticks",
+  "subtitles.betsy.bell": "Bell tolls",
+  "subtitles.betsy.vanish": "Something vanishes",
+  "subtitles.betsy.scream": "Betsy screams",
+  "subtitles.betsy.echo": "Echolocation clicks",
+  "subtitles.betsy.flap": "Membranes flap",
+  "subtitles.betsy.heart": "Heart pounds"
+}

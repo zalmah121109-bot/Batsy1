@@ -1,0 +1,15 @@
+{
+  "entity.betsy.betsy": "Бэтси",
+  "item.betsy.keeper_mask": "Маска смотрителя",
+  "item.betsy.betsy_spawn_egg": "Яйцо призыва Бэтси",
+  "commands.betsy.stage": "Стадия Бэтси: %s",
+  "commands.betsy.no_place": "Рядом нет места, где она могла бы появиться",
+  "subtitles.betsy.step": "Скрип железных ног",
+  "subtitles.betsy.ticking": "Щёлкает завод",
+  "subtitles.betsy.bell": "Бьёт колокол",
+  "subtitles.betsy.vanish": "Что-то исчезает",
+  "subtitles.betsy.scream": "Бэтси кричит",
+  "subtitles.betsy.echo": "Щелчки эхолокатора",
+  "subtitles.betsy.flap": "Хлопают перепонки",
+  "subtitles.betsy.heart": "Стучит сердце"
+}

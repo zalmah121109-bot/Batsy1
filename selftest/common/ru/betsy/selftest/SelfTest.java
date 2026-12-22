@@ -1,0 +1,190 @@
+package ru.betsy.selftest;
+
+import java.util.*;
+import java.util.function.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.*;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import ru.betsy.*;
+
+public class SelfTest {
+    record Step(String name, int max, Runnable start, IntFunction<String> tick) {}
+    static final Deque<String> SHOTS = new java.util.concurrent.ConcurrentLinkedDeque<>();
+    static volatile boolean done; static boolean created; static int endWait, warm;
+    static List<Step> steps; static int idx = -1, t; static ServerPlayer p; static ServerLevel w;
+    static final Set<BlockPos> DIRTY = new HashSet<>();
+    static int hits; static float lastDmg; static String extra = ""; static double ox, oz; static int gy;
+
+    static void log(String s) { System.out.println("SELFTEST " + s); }
+
+    public static void clientTick(Consumer<LevelSettings> create) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!created && mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
+            created = true; log("title screen reached");
+            create.accept(new LevelSettings("selftest", GameType.SURVIVAL, false, Difficulty.NORMAL, true, new GameRules(), WorldDataConfiguration.DEFAULT));
+            return;
+        }
+        if (mc.level != null && mc.screen != null) { if (mc.screen.getClass().getSimpleName().matches("PauseScreen|DeathScreen")) mc.setScreen(null); }
+        String s = mc.level == null ? null : SHOTS.poll();
+        if (s != null) Screenshot.grab(mc.gameDirectory, s + ".png", mc.getMainRenderTarget(), c -> {});
+        if (done && ++endWait > 40) mc.stop();
+    }
+
+    static void set(int x, int y, int z, BlockState s) { BlockPos b = new BlockPos((int) Math.floor(ox) + x, gy + y, (int) Math.floor(oz) + z); w.setBlock(b, s, 3); DIRTY.add(b); }
+    static void fill(int a, int b, int c, int d, int e, int f, BlockState s) { for (int x = a; x <= d; x++) for (int y = b; y <= e; y++) for (int z = c; z <= f; z++) set(x, y, z, s); }
+    static List<BetsyEntity> all() { return w.getEntitiesOfClass(BetsyEntity.class, p.getBoundingBox().inflate(120)); }
+    static BetsyEntity one() { List<BetsyEntity> l = all(); return l.isEmpty() ? null : l.get(0); }
+    static void tp(double x, double y, double z, float yaw, float pitch) { p.teleportTo(w, ox + x, gy + y, oz + z, yaw, pitch); }
+    static void look(Vec3 v) { p.lookAt(EntityAnchorArgument.Anchor.EYES, v); }
+    static void lookAway(BetsyEntity e) { look(p.getEyePosition().add(p.position().subtract(e.position()).multiply(1, 0, 1).normalize().scale(5))); }
+    static void need(boolean ok, String m) { if (!ok) throw new IllegalStateException(m); }
+    static String pos(BetsyEntity e) { return e == null ? "gone" : String.format("dist=%.1f dy=%.1f hide=%b fly=%b hang=%b aggr=%b ground=%b", e.distanceTo(p), e.getY() - p.getY(), e.isHiding(), e.isFlying(), e.isHanging(), e.isAggressive(), e.onGround()); }
+
+    static void reset() {
+        all().forEach(BetsyEntity::discard);
+        for (BlockPos b : DIRTY) w.setBlock(b, Blocks.AIR.defaultBlockState(), 2);
+        DIRTY.clear();
+        w.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(60)).forEach(ItemEntity::discard);
+        p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY); p.removeAllEffects(); p.setHealth(20); p.getFoodData().setFoodLevel(20);
+        p.setShiftKeyDown(false); w.setDayTime(18000); tp(0, 0, 0, 0, 0); hits = 0; lastDmg = 0; extra = "";
+    }
+
+    static Step photo(String name, Consumer<BetsyEntity> pose) {
+        return new Step("photo-" + name, 60, () -> {
+            w.setDayTime(6000);
+            BetsyEntity e = Platform.entityType().create(w);
+            boolean hang = name.equals("hang");
+            e.setNoAi(true); pose.accept(e);
+            e.moveTo(ox, gy + (hang ? 1 : 0), oz + 4.5, 180, 0); e.yBodyRot = e.yHeadRot = 180;
+            if (hang) fill(-3, 4, 2, 3, 4, 7, Blocks.STONE.defaultBlockState());
+            need(w.addFreshEntity(e), "not added"); tp(0, 0, 0, 0, 0);
+        }, n -> { if (n == 30) SHOTS.add("photo-" + name); return n > 40 ? "ok" : null; });
+    }
+    static Step scare(int v) {
+        return new Step("scare-" + v, 60, () -> Platform.sendScare(p, v), n -> { if (n == 5) SHOTS.add("scare-" + v + "-a"); if (n == 18) SHOTS.add("scare-" + v + "-b"); return n > 40 ? "ok" : null; });
+    }
+
+    static void build() {
+        steps = new ArrayList<>();
+        BlockState stone = Blocks.STONE.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
+        steps.add(new Step("data", 5, () -> {
+            need(w.getServer().getRecipeManager().byKey(Platform.id("keeper_mask")).isPresent(), "recipe missing");
+        }, n -> "ok"));
+        steps.add(photo("stand", e -> {})); steps.add(photo("angry", e -> e.setAggressive(true)));
+        steps.add(photo("hide", e -> e.setShiftKeyDown(true))); steps.add(photo("hang", e -> e.setNoGravity(true)));
+        steps.add(photo("fly", e -> { e.setNoGravity(true); e.setAggressive(true); }));
+        for (int v = 0; v < 4; v++) steps.add(scare(v));
+        steps.add(new Step("commands", 5, () -> {
+            for (String c : List.of("betsy stage 2", "betsy scare", "betsy spawn 1", "betsy stage 0")) w.getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4), c);
+            need(!all().isEmpty(), "spawn command made nothing");
+        }, n -> "ok"));
+        steps.add(new Step("watch", 260, () -> need(Director.spawn(p, 1), "spawn=false"), n -> {
+            BetsyEntity e = one();
+            if (n < 60) { if (e == null) return "FAIL vanished early at " + n; if (n % 5 == 0) lookAway(e); return null; }
+            if (e == null) return "ok vanished under gaze at " + n;
+            look(e.getEyePosition()); return null;
+        }));
+        steps.add(new Step("stalk", 900, () -> { set(3, 0, 0, Blocks.TORCH.defaultBlockState()); need(Director.spawn(p, 2), "spawn=false"); }, n -> {
+            BetsyEntity e = one();
+            if (hits > 0) return "ok damage=" + lastDmg + " tick=" + n + " torch=" + w.getBlockState(BlockPos.containing(ox + 3, gy, oz)).getBlock();
+            if (e == null) return "FAIL vanished without strike at " + n;
+            if (n % 2 == 0) lookAway(e); return null;
+        }));
+        steps.add(new Step("stalk-freeze", 160, () -> need(Director.spawn(p, 2), "spawn=false"), n -> {
+            BetsyEntity e = one(); if (e == null) return n > 100 ? "ok retreated at " + n : "FAIL gone at " + n;
+            look(e.getEyePosition());
+            if (n == 20) extra = e.getX() + "," + e.getZ();
+            if (n == 100) { String s = e.getX() + "," + e.getZ(); return s.equals(extra) ? "ok stood still" : "FAIL moved while watched " + extra + " -> " + s; }
+            return null;
+        }));
+        steps.add(new Step("hunt", 700, () -> need(Director.spawn(p, 3), "spawn=false"), n -> {
+            BetsyEntity e = one(); if (e != null && n % 3 == 0) look(e.getEyePosition());
+            if (n == 30) SHOTS.add("hunt-bell"); if (e != null && e.distanceTo(p) < 7 && extra.isEmpty()) { extra = "x"; SHOTS.add("hunt-close"); }
+            if (hits > 0) return "ok damage=" + lastDmg + " tick=" + n; if (e == null) return "FAIL vanished at " + n; return null;
+        }));
+        steps.add(new Step("mask", 700, () -> { p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(BetsyMod.MASK.get())); need(Director.spawn(p, 3), "spawn=false"); }, n -> {
+            if (n == 20) SHOTS.add("mask-visor");
+            if (hits > 0) return "FAIL hit through mask"; if (one() == null) return "ok left at " + n + " wear=" + p.getItemBySlot(EquipmentSlot.HEAD).getDamageValue(); return null;
+        }));
+        steps.add(new Step("silence", 900, () -> { fill(-6, 0, 20, 6, 4, 20, stone); need(Director.spawn(p, 3), "spawn=false"); }, n -> {
+            if (n == 45) { tp(0, 0, 28, 0, 0); }
+            if (n > 45 && n % 10 == 0) p.setShiftKeyDown(true);
+            if (one() == null) return hits == 0 ? "ok gave up at " + n : "ok left after hit"; if (hits > 0) return "INFO found player at " + n; return null;
+        }));
+        steps.add(new Step("ambush", 1500, () -> { fill(-2, 0, -2, 2, 3, 2, stone); fill(-1, 0, -1, 1, 2, 1, air); fill(-14, 0, 8, -4, 3, 8, stone); tp(0, 0, 0, 0, 0); need(Director.spawn(p, 3), "spawn=false"); }, n -> {
+            BetsyEntity e = one(); if (e == null) return "FAIL vanished at " + n;
+            if (hits > 0) return extra.startsWith("open") ? "ok " + extra + " hit at " + n + " damage=" + lastDmg : "FAIL hit through wall at " + n;
+            if (e.isHiding() && extra.isEmpty()) { extra = "hid at " + n + " " + pos(e); hideAt = n; }
+            if (hideAt > 0 && n == hideAt + 200) { extra = "open(" + extra + "; then " + pos(e) + ")"; fill(-2, 0, 0, -2, 2, 0, air); fill(2, 0, 0, 2, 2, 0, air); }
+            return null;
+        }));
+        steps.add(new Step("fly", 1200, () -> { fill(0, 0, 0, 0, 9, 0, stone); tp(0, 10, 0, 0, 40); need(Director.spawn(p, 3), "spawn=false"); }, n -> {
+            BetsyEntity e = one(); if (e == null) return "FAIL vanished at " + n;
+            if (p.getY() < gy + 9 && hits == 0) tp(0, 10, 0, 0, 40);
+            if (n % 3 == 0) look(e.getEyePosition());
+            if (e.isFlying() && extra.isEmpty()) { extra = "took off at " + n; } if (e.isFlying() && e.getY() > gy + 5 && !extra.contains("shot")) { extra += " shot"; SHOTS.add("fly-attack"); }
+            return hits > 0 ? (extra.isEmpty() ? "FAIL hit without flight" : "ok " + extra + " hit at " + n) : null;
+        }));
+        steps.add(new Step("hang", 700, () -> { fill(-20, 8, -20, 20, 8, 20, stone); need(Director.spawnHanging(p), "spawn=false"); need(one().isHanging(), "not hanging"); }, n -> {
+            BetsyEntity e = one(); if (e == null) return "FAIL vanished at " + n;
+            if (n == 1) extra = "y=" + (e.getY() - gy);
+            if (n == 20 && Math.abs(e.getY() - gy - 5) > .01) return "FAIL drifted y=" + (e.getY() - gy);
+            if (n == 25) look(e.getEyePosition()); if (n == 30) SHOTS.add("hang-cave");
+            if (n == 40) p.teleportTo(w, e.getX() + 2, gy, e.getZ(), 0, 0);
+            if (n > 40 && !e.isHanging() && e.onGround() && !extra.contains("landed")) extra += " landed at " + n;
+            return hits > 0 ? "ok " + extra + " hit at " + n : null;
+        }));
+        steps.add(new Step("tree", 500, () -> { BlockState lv = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true); fill(-18, 9, 8, 18, 10, 24, lv); p.setYRot(180); tp(0, 0, 0, 180, 0); need(Director.spawnInTree(p), "spawn=false"); need(one().isHanging(), "not hanging"); }, n -> {
+            BetsyEntity e = one();
+            if (n < 60) { if (e == null) return "FAIL vanished early at " + n; if (n == 25) look(e.getEyePosition()); if (n == 32) SHOTS.add("tree"); return null; }
+            if (n == 60) p.teleportTo(w, e.getX() + 2, gy, e.getZ(), 0, 0);
+            return e == null ? (hits == 0 ? "ok vanished when approached at " + n : "FAIL attacked from tree") : null;
+        }));
+        steps.add(new Step("death", 80, () -> { need(Director.spawn(p, 3), "spawn=false"); }, n -> {
+            BetsyEntity e = one(); if (n == 5) { extra = "hp=" + e.getHealth(); e.hurt(w.damageSources().playerAttack(p), 1000); }
+            if (n < 40) return null; int k = 0; for (ItemEntity i : w.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(60))) k += i.getItem().getCount();
+            return e == null && k > 0 ? "ok " + extra + " drops=" + k : "FAIL alive=" + (e != null) + " drops=" + k;
+        }));
+        steps.add(new Step("director", 900, () -> Director.setStage(p, 3), n -> all().isEmpty() ? null : "ok spawned by itself at " + n));
+    }
+    static int hideAt;
+
+    public static void serverTick(MinecraftServer s) {
+        if (done || s.getPlayerList().getPlayers().isEmpty()) return;
+        p = s.getPlayerList().getPlayers().get(0); w = p.serverLevel();
+        if (++warm < 160) return;
+        try {
+            if (steps == null) {
+                w.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, s); w.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, s);
+                w.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, s);
+                ox = Math.floor(p.getX()) + .5; oz = Math.floor(p.getZ()) + .5; gy = p.getBlockY(); build(); log("world ready y=" + gy);
+            }
+            float lost = 20 - p.getHealth(); if (lost > 1) { hits++; lastDmg = lost; p.setHealth(20); }
+            if (idx < 0 || t < 0) { if (idx < 0) { idx = 0; t = -30; reset(); } if (++t < 0) return; begin(); return; }
+            Step st = steps.get(idx); t++;
+            if (!st.name.equals("director") && t % 20 == 0) Director.setStage(p, 0);
+            if (t % 100 == 0) log("  .. " + st.name + " t=" + t + " " + pos(one()));
+            String r = st.tick.apply(t);
+            if (r == null && t >= st.max) r = "FAIL timeout " + extra + " " + pos(one());
+            if (r != null) finish(st, r);
+        } catch (Throwable e) { if (idx >= 0 && steps != null) finish(steps.get(idx), "FAIL " + e); else { log("FATAL " + e); done = true; } if (!(e instanceof IllegalStateException)) e.printStackTrace(); }
+    }
+    static void begin() { t = 0; hideAt = 0; hits = 0; Step st = steps.get(idx); if (!st.name.equals("director")) Director.setStage(p, 0); st.start.run(); }
+    static void finish(Step st, String r) {
+        log(String.format("%-14s %s", st.name, r)); reset();
+        if (++idx >= steps.size()) { log("ALL DONE"); done = true; } else t = -30;
+    }
+}

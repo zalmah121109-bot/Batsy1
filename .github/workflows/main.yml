@@ -1,41 +1,41 @@
-name: build
-on: [push, workflow_dispatch]
+name: selftest
+on:
+  push:
+    branches: [selftest]
 permissions:
   contents: write
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ["1.20.1", "1.21.1"]
     env:
       GH_TOKEN: ${{ github.token }}
+      ALSOFT_DRIVERS: "null"
+      LIBGL_ALWAYS_SOFTWARE: "1"
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack
-        run: unzip -qo skrezhet-source.zip
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: |
             17
             21
-      - name: Build
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1 libgl1-mesa-dri libglx-mesa0
+      - name: Run game
         run: |
-          set +e
-          failed=0
-          for v in 1.20.1 1.21.1; do
-            (cd mc$v && bash gradlew build --no-daemon --stacktrace) > build-$v.log 2>&1 || failed=1
-            tail -n 60 build-$v.log
-          done
-          exit $failed
-      - name: Publish jars
-        if: always()
-        run: |
-          if ls mc*/build/libs/*.jar; then
-            gh release create "build-${{ github.run_number }}" mc*/build/libs/*.jar --target "$GITHUB_SHA" --title "Betsy ${{ github.run_number }}" --notes "NeoForge 1.20.1 / 1.21.1"
-          fi
+          mkdir -p /tmp/logs mc${{ matrix.v }}/run && cd mc${{ matrix.v }}
+          printf 'onboardAccessibility:false\npauseOnLostFocus:false\ntutorialStep:none\nrenderDistance:6\nsimulationDistance:8\ngraphicsMode:0\nmaxFps:30\nskipMultiplayerWarning:true\n' > run/options.txt
+          timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" bash gradlew runClient -Pselftest --no-daemon > /tmp/logs/client.log 2>&1 || echo "client exit $?" >> /tmp/logs/client.log
+          timeout 400 bash gradlew runServer --no-daemon < /dev/null > /tmp/logs/server.log 2>&1 || echo "server exit $?" >> /tmp/logs/server.log
+          cp run/screenshots/*.png run/crash-reports/* /tmp/logs/ 2>/dev/null || true
+          grep SELFTEST /tmp/logs/client.log || true
       - name: Save logs
         if: always()
         run: |
-          mkdir /tmp/logs && cp build-*.log /tmp/logs/ && cd /tmp/logs
-          git init -q -b build-log && git add .
-          git -c user.name=build -c user.email=build@localhost commit -qm "Build logs"
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" build-log
+          cd /tmp/logs && git init -q -b "selftest-log-${{ matrix.v }}" && git add .
+          git -c user.name=build -c user.email=build@localhost commit -qm "Selftest ${{ github.sha }}"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "selftest-log-${{ matrix.v }}"

@@ -1,0 +1,43 @@
+package ru.betsy;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+public final class ModCommands {
+    private ModCommands() {}
+
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("betsy").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("stage").then(Commands.argument("n", IntegerArgumentType.integer(0, 3)).executes(c -> {
+                    int n = IntegerArgumentType.getInteger(c, "n");
+                    Director.setStage(c.getSource().getPlayerOrException(), n);
+                    c.getSource().sendSuccess(() -> Component.translatable("commands.betsy.stage", n), false);
+                    return 1;
+                })))
+                .then(Commands.literal("spawn").then(Commands.argument("n", IntegerArgumentType.integer(1, 3)).executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    if (Director.spawn(p, IntegerArgumentType.getInteger(c, "n"))) return 1;
+                    c.getSource().sendFailure(Component.translatable("commands.betsy.no_place"));
+                    return 0;
+                })))
+                .then(Commands.literal("tree").executes(c -> {
+                    if (Director.spawnInTree(c.getSource().getPlayerOrException())) return 1;
+                    c.getSource().sendFailure(Component.translatable("commands.betsy.no_place"));
+                    return 0;
+                }))
+                .then(Commands.literal("hang").executes(c -> {
+                    if (Director.spawnHanging(c.getSource().getPlayerOrException())) return 1;
+                    c.getSource().sendFailure(Component.translatable("commands.betsy.no_place"));
+                    return 0;
+                }))
+                .then(Commands.literal("scare").executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    Platform.sendScare(p, p.getRandom().nextInt(4));
+                    return 1;
+                })));
+    }
+}

@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="betsy"
+version="1.0.0"
+displayName="Бэтси"
+description='''
+Обгоревшая заводная летучая мышь сначала следит за вами, потом крадётся, потом охотится.
+Успейте надеть маску смотрителя.
+'''
+
+[[dependencies.betsy]]
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.betsy]]
+    modId="minecraft"
+    type="required"
+    versionRange="[1.21.1]"
+    ordering="NONE"
+    side="BOTH"

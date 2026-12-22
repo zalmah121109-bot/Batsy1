@@ -1,0 +1,501 @@
+package ru.betsy;
+
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** Бэтси: обгоревшая заводная летучая мышь. Поведение зависит от стадии. */
+public class BetsyEntity extends Monster {
+    public static final int WATCH = 1, STALK = 2, HUNT = 3;
+    /** Сколько тиков нужно простоять в маске рядом с ним, чтобы он ушёл. */
+    private static final int MASK_TICKS = 50;
+
+    private UUID victim;
+    private int stage = HUNT;
+    private int life;
+    private int seenTicks;
+    private int maskTicks;
+    private int hitCooldown;
+    private int leapCooldown = 80;
+    private int silence;
+    private Vec3 heard;
+    private int blockedChecks;
+    private int ambushTicks;
+    private int flyTicks;
+    private BlockPos hideout;
+    private Vec3 lastTargetPos;
+
+    public BetsyEntity(EntityType<? extends BetsyEntity> type, Level level) {
+        super(type, level);
+        this.xpReward = 20;
+        if (getNavigation() instanceof GroundPathNavigation nav) {
+            nav.setCanOpenDoors(true);
+        }
+    }
+
+    public static AttributeSupplier.Builder attributes() {
+        return Monster.createMonsterAttributes()
+                .add(Attributes.MAX_HEALTH, 100.0D)
+                .add(Attributes.MOVEMENT_SPEED, 0.31D)
+                .add(Attributes.ATTACK_DAMAGE, 12.0D)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 0.8D)
+                .add(Attributes.FOLLOW_RANGE, 64.0D);
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(1, new OpenDoorGoal(this, false));
+    }
+
+    public void setup(ServerPlayer player, int newStage) {
+        victim = player.getUUID();
+        stage = newStage;
+        setAggressive(newStage == HUNT);
+    }
+
+    /** Висит под потолком. Флаг «без гравитации» сам синхронизируется с клиентом. */
+    public boolean isHanging() {
+        return isNoGravity() && !isAggressive();
+    }
+
+    /** Летит к игроку, который забрался наверх. */
+    public boolean isFlying() {
+        return isNoGravity() && isAggressive();
+    }
+
+    /** Затаился у укрытия. Флаг приседания тоже синхронизируется сам. */
+    public boolean isHiding() {
+        return isShiftKeyDown();
+    }
+
+    /** Со стадией WATCH только наблюдает с дерева, с HUNT срывается и нападает. */
+    public void hang(ServerPlayer player, int newStage) {
+        setup(player, newStage);
+        setAggressive(false);
+        setNoGravity(true);
+    }
+
+    private void tickHang(ServerLevel level, Player target) {
+        getNavigation().stop();
+        setDeltaMovement(Vec3.ZERO);
+        double dx = target.getX() - getX(), dz = target.getZ() - getZ();
+        faceTarget(target);
+        if (isSeenBy(target)) seenTicks++;
+        if (stage == WATCH) {
+            // На дереве: молча следит и пропадает, если подойти или долго смотреть
+            if (seenTicks > 100 || distanceTo(target) < 6 || life > 2400) vanish(level);
+            return;
+        }
+        if (life % 80 == 0) playSound(ModSounds.TICKING.get(), 0.7F, 0.6F);
+        boolean close = dx * dx + dz * dz < 20.0D && target.getY() < getY() + 2.0D && hasLineOfSight(target);
+        if (close || seenTicks > 60) {
+            drop(target);
+        } else if (life > 1200) {
+            vanish(level);
+        }
+    }
+
+    /** Срывается с потолка и через секунду бросается в погоню. */
+    private void drop(Player target) {
+        setNoGravity(false);
+        setAggressive(true);
+        life = 20;
+        seenTicks = 0;
+        playSound(ModSounds.SCREAM.get(), 1.0F, 0.7F);
+        if (target != null) {
+            Vec3 to = target.position().subtract(position()).multiply(1, 0, 1);
+            if (to.lengthSqr() > 0.01D) setDeltaMovement(to.normalize().scale(0.35D));
+        }
+    }
+
+    @Override
+    public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+        return false;
+    }
+
+    /** Корпус дымит, а в погоне ещё и искрит. */
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        if (level().isClientSide && !isHiding() && getRandom().nextInt(4) == 0) {
+            double x = getRandomX(0.5D), y = getY() + 0.8D + getRandom().nextDouble() * 1.8D, z = getRandomZ(0.5D);
+            level().addParticle(ParticleTypes.SMOKE, x, y, z, 0.0D, 0.03D, 0.0D);
+            if (isAggressive()) level().addParticle(ParticleTypes.SMALL_FLAME, x, y, z, 0.0D, 0.02D, 0.0D);
+        }
+    }
+
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        if (!(level() instanceof ServerLevel level)) return;
+        life++;
+        if (hitCooldown > 0) hitCooldown--;
+        if (leapCooldown > 0) leapCooldown--;
+
+        Player target = findVictim(level);
+        if (target == null || !target.isAlive() || target.isSpectator() || distanceTo(target) > 80) {
+            if (life > 20) vanish(level);
+            return;
+        }
+        if (isHanging()) {
+            tickHang(level, target);
+            return;
+        }
+        if (life > (stage == WATCH ? 800 : stage == STALK ? 1800 : 2400)) {
+            vanish(level);
+            return;
+        }
+        getLookControl().setLookAt(target, 60.0F, 60.0F);
+
+        if (stage == WATCH) {
+            tickWatch(level, target);
+        } else if (!tickMask(level, target)) {
+            if (stage == STALK) tickStalk(level, target);
+            else tickHunt(level, target);
+        }
+    }
+
+    private Player findVictim(ServerLevel level) {
+        if (victim == null) {
+            // Призван яйцом: берём ближайшего игрока и сразу охотимся
+            Player p = level.getNearestPlayer(this, 64.0D);
+            if (p != null) {
+                victim = p.getUUID();
+                setAggressive(stage == HUNT);
+            }
+            return p;
+        }
+        return level.getPlayerByUUID(victim);
+    }
+
+    /** Стадия 1: стоит вдалеке и исчезает, если на него смотреть. */
+    private void tickWatch(ServerLevel level, Player target) {
+        getNavigation().stop();
+        faceTarget(target);
+        if (isSeenBy(target)) seenTicks++;
+        if (seenTicks > 30 || distanceTo(target) < 10) vanish(level);
+    }
+
+    /** Стадия 2: крадётся, пока на него не смотрят, и гасит свет. */
+    private void tickStalk(ServerLevel level, Player target) {
+        if (isSeenBy(target)) {
+            getNavigation().stop();
+            setDeltaMovement(0, getDeltaMovement().y, 0);
+            faceTarget(target);
+            // Под долгим взглядом отступает
+            if (++seenTicks > 160) vanish(level);
+            return;
+        }
+        if (life % 5 == 0) getNavigation().moveTo(target, 1.05D);
+        if (life % 15 == 0) snuffLight(level);
+        if (life % 60 == 0) playSound(ModSounds.TICKING.get(), 0.8F, 0.8F);
+        if (inReach(target)) {
+            strike(level, target, 5.0F);
+            vanish(level);
+        }
+    }
+
+    /** Стадия 3: открытая погоня. */
+    private void tickHunt(ServerLevel level, Player target) {
+        if (isHiding()) {
+            tickAmbush(level, target);
+            return;
+        }
+        setAggressive(true);
+        if (life == 2) playSound(ModSounds.BELL.get(), 4.0F, 1.0F);
+        if (life < 40) {
+            // Две секунды после удара колокола, чтобы успеть надеть маску
+            getNavigation().stop();
+            faceTarget(target);
+            return;
+        }
+        // Он почти слеп: идёт туда, где слышал игрока в последний раз
+        if (heard == null || hears(target)) {
+            heard = target.position();
+            silence = 0;
+        } else {
+            silence++;
+        }
+        if (silence > 20) getLookControl().setLookAt(heard.x, heard.y + 1.0D, heard.z);
+        if (silence > 40 && life % 100 == 0) {
+            // Эхолокация находит и неподвижного игрока, если между ними нет стены
+            playSound(ModSounds.ECHO.get(), 2.0F, 1.0F);
+            if (distanceTo(target) < 10 && hasLineOfSight(target)) {
+                heard = target.position();
+                silence = 0;
+            }
+        }
+        if (silence > 260) {
+            vanish(level);
+            return;
+        }
+        if (isFlying()) {
+            tickFly(level, target);
+            return;
+        }
+        if (life % 20 == 0 && onGround() && distanceTo(target) < 24) {
+            blockedChecks = canWalkTo(target.blockPosition()) ? 0 : blockedChecks + 1;
+        }
+        if (blockedChecks >= 3) {
+            // Пешком не добраться: взлететь или устроить засаду
+            blockedChecks = 0;
+            if (canFlyTo(level, target)) {
+                flyTicks = 0;
+                setNoGravity(true);
+                playSound(ModSounds.FLAP.get(), 2.0F, 0.8F);
+            } else {
+                startAmbush(level, target);
+            }
+            return;
+        }
+        if (life % 5 == 0) {
+            boolean near = position().distanceToSqr(heard) < 2.5D;
+            if (silence > 0 && near) getNavigation().stop();
+            else getNavigation().moveTo(heard.x, heard.y, heard.z, distanceTo(target) > 16 ? 1.25D : 1.0D);
+        }
+        if (life % 40 == 0) playSound(ModSounds.TICKING.get(), 1.6F, 1.3F);
+        if (life % 20 == 0) snuffLight(level);
+        tryLeap(target);
+        if (inReach(target)) strike(level, target, 0.0F);
+    }
+
+    private boolean canWalkTo(BlockPos pos) {
+        Path path = getNavigation().createPath(pos, 1);
+        return path != null && path.canReach();
+    }
+
+    /** Игрок выше, и к нему есть открытый путь по воздуху. */
+    private boolean canFlyTo(ServerLevel level, Player target) {
+        if (target.getY() - getY() < 2.5D) return false;
+        return hasLineOfSight(target) || level.canSeeSky(blockPosition().above(2)) && level.canSeeSky(target.blockPosition().above());
+    }
+
+    private void tickFly(ServerLevel level, Player target) {
+        getNavigation().stop();
+        faceTarget(target);
+        flyTicks++;
+        if (flyTicks % 14 == 0) playSound(ModSounds.FLAP.get(), 1.5F, 1.1F);
+
+        // Не видит игрока за краем крыши: сначала набирает высоту, потом заходит сверху
+        Vec3 goal = heard.add(0.0D, 0.4D, 0.0D);
+        if (!hasLineOfSight(target)) {
+            goal = getY() < heard.y + 3.0D ? new Vec3(getX(), heard.y + 4.0D, getZ()) : heard.add(0.0D, 3.0D, 0.0D);
+        }
+        Vec3 to = goal.subtract(position());
+        Vec3 push = to.lengthSqr() > 0.5D ? to.normalize().scale(0.09D) : Vec3.ZERO;
+        if (horizontalCollision) push = push.add(0.0D, 0.12D, 0.0D);
+        setDeltaMovement(getDeltaMovement().scale(0.8D).add(push));
+        hasImpulse = true;
+
+        if (inReach(target)) strike(level, target, 0.0F);
+
+        boolean floor = !level.getBlockState(blockPosition().below()).getCollisionShape(level, blockPosition().below()).isEmpty();
+        if (flyTicks > 20 && floor && Math.abs(target.getY() - getY()) < 1.5D) {
+            setNoGravity(false); // сел на ту же площадку и бежит дальше
+        } else if (flyTicks > 500) {
+            setNoGravity(false);
+            startAmbush(level, target);
+        }
+    }
+
+    /** Ищет место рядом с укрытием, которого игрок не видит, и прячется там. */
+    private void startAmbush(ServerLevel level, Player target) {
+        hideout = null;
+        int paths = 0;
+        for (int i = 0; i < 80 && hideout == null && paths < 10; i++) {
+            double angle = getRandom().nextDouble() * Math.PI * 2, dist = 4 + getRandom().nextInt(8);
+            BlockPos top = BlockPos.containing(target.getX() + Math.cos(angle) * dist, target.getY() + 3, target.getZ() + Math.sin(angle) * dist);
+            for (int dy = 0; dy < 10; dy++) {
+                BlockPos pos = top.below(dy), under = pos.below();
+                if (!level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)) continue;
+                if (!isFree(level, pos) || !isFree(level, pos.above()) || !isFree(level, pos.above(2))) continue;
+                if (canBeSeenAt(level, target, pos)) continue;
+                paths++;
+                if (canWalkTo(pos)) hideout = pos;
+                break;
+            }
+        }
+        ambushTicks = 0;
+        setAggressive(false);
+        setShiftKeyDown(true);
+    }
+
+    private static boolean isFree(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty() && level.getFluidState(pos).isEmpty();
+    }
+
+    private boolean canBeSeenAt(ServerLevel level, Player target, BlockPos pos) {
+        Vec3 spot = Vec3.atBottomCenterOf(pos).add(0.0D, 1.5D, 0.0D);
+        return level.clip(new ClipContext(target.getEyePosition(), spot, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this))
+                .getType() == HitResult.Type.MISS;
+    }
+
+    /** Засада: сидит тихо, пока игрок не выйдет или не откроет проход. До пяти минут. */
+    private void tickAmbush(ServerLevel level, Player target) {
+        life--; // время погони в засаде не идёт
+        if (++ambushTicks > 6000) {
+            vanish(level);
+            return;
+        }
+        boolean arrived = hideout == null || position().distanceToSqr(Vec3.atBottomCenterOf(hideout)) < 2.0D;
+        if (arrived) {
+            getNavigation().stop();
+            faceTarget(target);
+            // Изредка тихо скребётся, чтобы игрок не был уверен, что он ушёл
+            if (getRandom().nextInt(500) == 0) playSound(ModSounds.STEP.get(), 0.35F, 0.6F);
+        } else if (ambushTicks % 10 == 0) {
+            getNavigation().moveTo(hideout.getX() + 0.5D, hideout.getY(), hideout.getZ() + 0.5D, 0.9D);
+        }
+        if (ambushTicks < 60 || ambushTicks % 20 != 0) return;
+        if (canFlyTo(level, target)) {
+            pounce(target);
+            blockedChecks = 3;
+        } else if (onGround() && canWalkTo(target.blockPosition()) && (distanceTo(target) < 12 || ambushTicks > 600)) {
+            pounce(target);
+        }
+    }
+
+    private void pounce(Player target) {
+        setShiftKeyDown(false);
+        setAggressive(true);
+        life = Math.max(life, 40);
+        heard = target.position();
+        silence = 0;
+        blockedChecks = 0;
+        leapCooldown = 0;
+        if (distanceTo(target) < 12) playSound(ModSounds.SCREAM.get(), 1.0F, 0.85F);
+    }
+
+    /** Бег слышно далеко, шаг ближе, крадущегося почти не слышно, стоящего не слышно вовсе. */
+    private boolean hears(Player target) {
+        Vec3 now = target.position();
+        double moved = lastTargetPos == null ? 1.0D : now.distanceTo(lastTargetPos);
+        lastTargetPos = now;
+        double range = 3.0D;
+        if (moved > 0.02D && !target.isShiftKeyDown()) range = target.isSprinting() ? 40.0D : 22.0D;
+        return distanceTo(target) < range;
+    }
+
+    /** Прыжок на расправленных перепонках. */
+    private void tryLeap(Player target) {
+        float dist = distanceTo(target);
+        if (leapCooldown > 0 || silence > 5 || !onGround() || dist < 5 || dist > 12 || !hasLineOfSight(target)) return;
+        Vec3 to = target.position().subtract(position()).multiply(1, 0, 1).normalize();
+        setDeltaMovement(to.x * 0.95D, 0.42D, to.z * 0.95D);
+        hasImpulse = true;
+        leapCooldown = 140;
+        playSound(ModSounds.FLAP.get(), 2.0F, 1.0F);
+    }
+
+    /** Маска: вблизи останавливает его, а затем прогоняет. */
+    private boolean tickMask(ServerLevel level, Player target) {
+        if (!MaskItem.isWorn(target) || distanceTo(target) > 7 || isHiding() && !hasLineOfSight(target)) {
+            maskTicks = 0;
+            return false;
+        }
+        getNavigation().stop();
+        if (isFlying()) setDeltaMovement(getDeltaMovement().scale(0.5D));
+        faceTarget(target);
+        if (maskTicks == 0) playSound(ModSounds.TICKING.get(), 1.0F, 0.6F);
+        if (++maskTicks >= MASK_TICKS) vanish(level);
+        return true;
+    }
+
+    private boolean inReach(Player target) {
+        return hitCooldown == 0 && distanceTo(target) < 2.6F && hasLineOfSight(target);
+    }
+
+    private void strike(ServerLevel level, Player target, float fixedDamage) {
+        hitCooldown = 50;
+        if (target instanceof ServerPlayer sp) Platform.sendScare(sp, getRandom().nextInt(4));
+        if (fixedDamage > 0) target.hurt(damageSources().mobAttack(this), fixedDamage);
+        else doHurtTarget(target);
+        target.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100));
+    }
+
+    private void snuffLight(ServerLevel level) {
+        if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) return;
+        BlockPos c = blockPosition();
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-4, -1, -4), c.offset(4, 4, 4))) {
+            BlockState s = level.getBlockState(p);
+            if (s.is(Blocks.TORCH) || s.is(Blocks.WALL_TORCH) || s.is(Blocks.LANTERN)) {
+                level.destroyBlock(p.immutable(), true);
+                return;
+            }
+        }
+    }
+
+    private void faceTarget(Player target) {
+        double dx = target.getX() - getX(), dz = target.getZ() - getZ();
+        float yaw = (float) (Math.atan2(dz, dx) * 180.0D / Math.PI) - 90.0F;
+        setYRot(yaw);
+        yBodyRot = yaw;
+        yHeadRot = yaw;
+    }
+
+    public boolean isSeenBy(Player player) {
+        Vec3 to = getEyePosition().subtract(player.getEyePosition());
+        return player.getViewVector(1.0F).dot(to.normalize()) > 0.55D && player.hasLineOfSight(this);
+    }
+
+    public void vanish(ServerLevel level) {
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1.4D, getZ(), 40, 0.4D, 0.9D, 0.4D, 0.01D);
+        playSound(ModSounds.VANISH.get(), 1.0F, 1.0F);
+        discard();
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (stage == WATCH && level() instanceof ServerLevel level && source.getEntity() != null) {
+            vanish(level);
+            return false;
+        }
+        if (isHanging() && !level().isClientSide) drop(source.getEntity() instanceof Player p ? p : null);
+        if (isHiding() && source.getEntity() instanceof Player p && !level().isClientSide) pounce(p);
+        return super.hurt(source, amount * 0.5F);
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return false;
+    }
+
+    @Override
+    protected void playStepSound(BlockPos pos, BlockState state) {
+        playSound(ModSounds.STEP.get(), 0.7F, 0.85F + getRandom().nextFloat() * 0.3F);
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+        return ModSounds.STEP.get();
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return ModSounds.VANISH.get();
+    }
+}
