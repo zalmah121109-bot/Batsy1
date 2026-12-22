@@ -168,6 +168,20 @@ public class SelfTest {
             if (n == 500) { if (extra.isEmpty()) return "FAIL never hid " + pos(e); extra += " " + pos(e); w.setDayTime(18000); }
             return hits > 0 ? "ok " + extra + "; night hit at " + n : null;
         }));
+        for (int d : new int[]{15, 45}) steps.add(new Step("speed-" + d, 260, () -> { put(0, d); last = null; SP.clear(); }, n -> {
+            BetsyEntity e = one(); if (e == null) return "FAIL gone";
+            double far = e.distanceTo(p);
+            if (last != null && n > 55 && e.onGround() && (d == 15 ? far < 16 : far > 17) && far > 4) SP.add(20 * Math.hypot(e.getX() - last.x, e.getZ() - last.z));
+            last = e.position();
+            if (hits == 0 && !(d == 45 && far < 16)) return null;
+            Collections.sort(SP); return SP.isEmpty() ? "FAIL no samples" : String.format("ok median %.2f blocks/s from %d ticks", SP.get(SP.size() / 2), SP.size());
+        }));
+        steps.add(new Step("race", 1200, () -> { put(0, -10); }, n -> {
+            BetsyEntity e = one(); if (e == null) return "FAIL lost the player at " + n;
+            if (n >= 40) p.teleportTo(w, ox, gy, oz + (n - 40) * 5.612 / 20, 180, 0);
+            if (n % 40 == 0) extra += String.format(" %.1f", e.distanceTo(p));
+            return hits > 0 && n > 40 ? String.format("ok caught a sprinting player after %.1f s, gaps:%s", (n - 40) / 20.0, extra) : null;
+        }));
         steps.add(new Step("death", 80, () -> { need(Director.spawn(p, 3), "spawn=false"); }, n -> {
             BetsyEntity e = one(); if (n == 5) { extra = "hp=" + e.getHealth(); e.hurt(w.damageSources().playerAttack(p), 1000); }
             if (n < 40) return null; int k = 0; for (ItemEntity i : w.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(60))) k += i.getItem().getCount();
@@ -175,7 +189,7 @@ public class SelfTest {
         }));
         steps.add(new Step("director", 900, () -> Director.setStage(p, 3), n -> all().isEmpty() ? null : "ok spawned by itself at " + n));
     }
-    static int hideAt;
+    static int hideAt; static Vec3 last; static final List<Double> SP = new ArrayList<>();
     static void put(int x, int z) { BetsyEntity e = Platform.entityType().create(w); e.moveTo(ox + x, gy, oz + z, 180, 0); e.setup(p, 3); w.addFreshEntity(e); }
 
     public static void serverTick(MinecraftServer s) {

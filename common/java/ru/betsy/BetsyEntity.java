@@ -62,7 +62,7 @@ public class BetsyEntity extends Monster {
     public static AttributeSupplier.Builder attributes() {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 100.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.31D)
+                .add(Attributes.MOVEMENT_SPEED, 0.375D)
                 .add(Attributes.ATTACK_DAMAGE, 12.0D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.8D)
                 .add(Attributes.FOLLOW_RANGE, 64.0D);
@@ -243,7 +243,7 @@ public class BetsyEntity extends Monster {
         if (sunTicks > 120 || shade == null && sunTicks > 40) {
             vanish(level);
         } else if (shade != null && sunTicks % 5 == 1) {
-            getNavigation().moveTo(shade.getX() + 0.5D, shade.getY(), shade.getZ() + 0.5D, 1.35D);
+            getNavigation().moveTo(shade.getX() + 0.5D, shade.getY(), shade.getZ() + 0.5D, 1.12D);
         }
         return true;
     }
@@ -296,7 +296,7 @@ public class BetsyEntity extends Monster {
             if (++seenTicks > 160) vanish(level);
             return;
         }
-        if (life % 5 == 0) getNavigation().moveTo(target, 1.05D);
+        if (life % 5 == 0) getNavigation().moveTo(target, 0.88D);
         if (life % 15 == 0) snuffLight(level);
         if (life % 100 == 0) playSound(ModSounds.BREATH.get(), 0.9F, 0.9F);
         else if (life % 50 == 0) playSound(ModSounds.TICKING.get(), 0.7F, 0.8F);
@@ -369,7 +369,7 @@ public class BetsyEntity extends Monster {
         if (life % 5 == 0) {
             boolean near = position().distanceToSqr(heard) < 2.5D;
             if (silence > 0 && near) getNavigation().stop();
-            else getNavigation().moveTo(heard.x, heard.y, heard.z, distanceTo(target) > 16 ? 1.25D : 1.0D);
+            else getNavigation().moveTo(heard.x, heard.y, heard.z, distanceTo(target) > 16 ? 1.15D : 1.0D);
         }
         if (life % 40 == 0) playSound(ModSounds.TICKING.get(), 1.6F, 1.3F);
         if (life % 20 == 0) snuffLight(level);
@@ -463,7 +463,7 @@ public class BetsyEntity extends Monster {
             if (getRandom().nextInt(500) == 0) playSound(ModSounds.STEP.get(), 0.35F, 0.6F);
             if (getRandom().nextInt(700) == 0) playSound(ModSounds.BREATH.get(), 0.4F, 0.75F);
         } else if (ambushTicks % 10 == 0) {
-            getNavigation().moveTo(hideout.getX() + 0.5D, hideout.getY(), hideout.getZ() + 0.5D, 0.9D);
+            getNavigation().moveTo(hideout.getX() + 0.5D, hideout.getY(), hideout.getZ() + 0.5D, 0.78D);
         }
         if (ambushTicks < 60 || ambushTicks % 20 != 0 || inSun(level, target.blockPosition().above())) return;
         if (canFlyTo(level, target)) {

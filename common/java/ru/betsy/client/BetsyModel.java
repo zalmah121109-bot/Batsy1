@@ -258,7 +258,7 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         float spd = entity.pose(BetsyEntity.POSE_SPEED, partial);
 
         key.zRot = age * (entity.isAggressive() ? 0.35F : 0.06F);
-        float ph = swing * 0.6F, fp = age * 0.449F, amt = Math.min(1.0F, amount);
+        float ph = swing * 0.72F, fp = age * 0.449F, amt = Math.min(1.0F, amount);
         float hy = headYaw * Mth.DEG_TO_RAD, hp = headPitch * Mth.DEG_TO_RAD * 0.6F;
         // Резкий наклон головы раз в несколько секунд
         float beat = age % 90.0F, tilt = 0.0F;
