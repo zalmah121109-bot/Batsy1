@@ -50,6 +50,7 @@ public class BetsyEntity extends Monster {
     private BlockPos shade;
     private int sunTicks;
     private Vec3 lastTargetPos;
+    private Vec3 targetStep = Vec3.ZERO;
 
     public BetsyEntity(EntityType<? extends BetsyEntity> type, Level level) {
         super(type, level);
@@ -366,7 +367,9 @@ public class BetsyEntity extends Monster {
             }
             return;
         }
-        if (life % 5 == 0) {
+        if (silence == 0 && chargeAt(level, target)) {
+            getNavigation().stop();
+        } else if (life % 5 == 0) {
             boolean near = position().distanceToSqr(heard) < 2.5D;
             if (silence > 0 && near) getNavigation().stop();
             else getNavigation().moveTo(heard.x, heard.y, heard.z, distanceTo(target) > 16 ? 1.15D : 1.0D);
@@ -489,10 +492,28 @@ public class BetsyEntity extends Monster {
     private boolean hears(Player target) {
         Vec3 now = target.position();
         double moved = lastTargetPos == null ? 1.0D : now.distanceTo(lastTargetPos);
+        if (lastTargetPos != null && moved < 2.0D) targetStep = targetStep.scale(0.6D).add(now.subtract(lastTargetPos).scale(0.4D));
         lastTargetPos = now;
         double range = 3.0D;
         if (moved > 0.02D && !target.isShiftKeyDown()) range = target.isSprinting() ? 40.0D : 22.0D;
         return distanceTo(target) < range;
+    }
+
+    /** Вблизи на ровном месте бежит прямо на игрока и чуть впереди него, а не по его следам. */
+    private boolean chargeAt(ServerLevel level, Player target) {
+        if (!onGround() || distanceTo(target) > 9 || Math.abs(target.getY() - getY()) > 1.2D || !hasLineOfSight(target)) return false;
+        Vec3 aim = target.position().add(targetStep.x * 5, 0, targetStep.z * 5);
+        Vec3 dir = aim.subtract(position()).multiply(1, 0, 1);
+        if (dir.lengthSqr() < 0.01D) return true;
+        dir = dir.normalize();
+        for (int i = 1; i <= 2; i++) {
+            // Впереди яма, вода или стена: пусть решает обычный поиск пути
+            BlockPos step = BlockPos.containing(getX() + dir.x * i, getY() + 0.1D, getZ() + dir.z * i);
+            if (!isFree(level, step) || !isFree(level, step.above()) || !isFree(level, step.above(2))) return false;
+            if (!level.getBlockState(step.below()).isFaceSturdy(level, step.below(), Direction.UP)) return false;
+        }
+        getMoveControl().setWantedPosition(aim.x, target.getY(), aim.z, 1.0D);
+        return true;
     }
 
     /** Прыжок на расправленных перепонках. */
