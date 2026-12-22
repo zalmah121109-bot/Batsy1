@@ -46,6 +46,8 @@ public class BetsyEntity extends Monster {
     private int ambushTicks;
     private int flyTicks;
     private BlockPos hideout;
+    private BlockPos shade;
+    private int sunTicks;
     private Vec3 lastTargetPos;
 
     public BetsyEntity(EntityType<? extends BetsyEntity> type, Level level) {
@@ -162,7 +164,7 @@ public class BetsyEntity extends Monster {
             return;
         }
         if (isHanging()) {
-            tickHang(level, target);
+            if (!tickSun(level)) tickHang(level, target);
             return;
         }
         if (life > (stage == WATCH ? 800 : stage == STALK ? 1800 : 2400)) {
@@ -171,12 +173,59 @@ public class BetsyEntity extends Monster {
         }
         getLookControl().setLookAt(target, 60.0F, 60.0F);
 
+        if (tickSun(level)) return;
         if (stage == WATCH) {
             tickWatch(level, target);
         } else if (!tickMask(level, target)) {
             if (stage == STALK) tickStalk(level, target);
             else tickHunt(level, target);
         }
+    }
+
+    /** Прямой солнечный свет: день, нет дождя, над точкой открытое небо. */
+    public static boolean inSun(ServerLevel level, BlockPos pos) {
+        return level.isDay() && !level.isRaining() && level.canSeeSky(pos);
+    }
+
+    /** На солнце горит, теряет здоровье и бежит в тень, а если тени нет, исчезает. */
+    private boolean tickSun(ServerLevel level) {
+        if (!inSun(level, BlockPos.containing(getX(), getEyeY(), getZ()))) {
+            sunTicks = 0;
+            shade = null;
+            return false;
+        }
+        if (sunTicks++ == 0) {
+            setNoGravity(false);
+            setShiftKeyDown(false);
+            setAggressive(false);
+            playSound(ModSounds.SCREAM.get(), 1.4F, 1.25F);
+        }
+        if (sunTicks % 5 == 0) {
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1.8D, getZ(), 6, 0.35D, 0.8D, 0.35D, 0.02D);
+            level.sendParticles(ParticleTypes.FLAME, getX(), getY() + 1.8D, getZ(), 3, 0.35D, 0.8D, 0.35D, 0.01D);
+        }
+        if (sunTicks % 20 == 0) hurt(damageSources().onFire(), 8.0F);
+        if (!isAlive()) return true;
+        if (shade == null && sunTicks % 10 == 1) shade = findShade(level);
+        if (sunTicks > 120 || shade == null && sunTicks > 40) {
+            vanish(level);
+        } else if (shade != null && sunTicks % 5 == 1) {
+            getNavigation().moveTo(shade.getX() + 0.5D, shade.getY(), shade.getZ() + 0.5D, 1.35D);
+        }
+        return true;
+    }
+
+    private BlockPos findShade(ServerLevel level) {
+        int paths = 0;
+        for (int i = 0; i < 60 && paths < 5; i++) {
+            BlockPos pos = blockPosition().offset(getRandom().nextInt(29) - 14, getRandom().nextInt(9) - 4, getRandom().nextInt(29) - 14);
+            BlockPos under = pos.below();
+            if (!level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)) continue;
+            if (!isFree(level, pos) || !isFree(level, pos.above()) || !isFree(level, pos.above(2)) || inSun(level, pos.above(2))) continue;
+            paths++;
+            if (canWalkTo(pos)) return pos;
+        }
+        return null;
     }
 
     private Player findVictim(ServerLevel level) {
@@ -202,6 +251,10 @@ public class BetsyEntity extends Monster {
 
     /** Стадия 2: крадётся, пока на него не смотрят, и гасит свет. */
     private void tickStalk(ServerLevel level, Player target) {
+        if (inSun(level, target.blockPosition().above())) {
+            vanish(level);
+            return;
+        }
         if (isSeenBy(target)) {
             getNavigation().stop();
             setDeltaMovement(0, getDeltaMovement().y, 0);
@@ -212,7 +265,8 @@ public class BetsyEntity extends Monster {
         }
         if (life % 5 == 0) getNavigation().moveTo(target, 1.05D);
         if (life % 15 == 0) snuffLight(level);
-        if (life % 60 == 0) playSound(ModSounds.TICKING.get(), 0.8F, 0.8F);
+        if (life % 100 == 0) playSound(ModSounds.BREATH.get(), 0.9F, 0.9F);
+        else if (life % 50 == 0) playSound(ModSounds.TICKING.get(), 0.7F, 0.8F);
         if (inReach(target)) {
             strike(level, target, 5.0F);
             vanish(level);
@@ -223,6 +277,12 @@ public class BetsyEntity extends Monster {
     private void tickHunt(ServerLevel level, Player target) {
         if (isHiding()) {
             tickAmbush(level, target);
+            return;
+        }
+        if (inSun(level, target.blockPosition().above())) {
+            // На свет не выходит: ждёт в тени, пока игрок не вернётся или не сядет солнце
+            setNoGravity(false);
+            startAmbush(level, target);
             return;
         }
         setAggressive(true);
@@ -241,6 +301,7 @@ public class BetsyEntity extends Monster {
             silence++;
         }
         if (silence > 20) getLookControl().setLookAt(heard.x, heard.y + 1.0D, heard.z);
+        if (silence > 20 && life % 100 == 50) playSound(ModSounds.BREATH.get(), 1.6F, 0.8F);
         if (silence > 40 && life % 100 == 0) {
             // Эхолокация находит и неподвижного игрока, если между ними нет стены
             playSound(ModSounds.ECHO.get(), 2.0F, 1.0F);
@@ -333,7 +394,7 @@ public class BetsyEntity extends Monster {
                 BlockPos pos = top.below(dy), under = pos.below();
                 if (!level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)) continue;
                 if (!isFree(level, pos) || !isFree(level, pos.above()) || !isFree(level, pos.above(2))) continue;
-                if (canBeSeenAt(level, target, pos)) continue;
+                if (inSun(level, pos.above(2)) || canBeSeenAt(level, target, pos)) continue;
                 paths++;
                 if (canWalkTo(pos)) hideout = pos;
                 break;
@@ -367,10 +428,11 @@ public class BetsyEntity extends Monster {
             faceTarget(target);
             // Изредка тихо скребётся, чтобы игрок не был уверен, что он ушёл
             if (getRandom().nextInt(500) == 0) playSound(ModSounds.STEP.get(), 0.35F, 0.6F);
+            if (getRandom().nextInt(700) == 0) playSound(ModSounds.BREATH.get(), 0.4F, 0.75F);
         } else if (ambushTicks % 10 == 0) {
             getNavigation().moveTo(hideout.getX() + 0.5D, hideout.getY(), hideout.getZ() + 0.5D, 0.9D);
         }
-        if (ambushTicks < 60 || ambushTicks % 20 != 0) return;
+        if (ambushTicks < 60 || ambushTicks % 20 != 0 || inSun(level, target.blockPosition().above())) return;
         if (canFlyTo(level, target)) {
             pounce(target);
             blockedChecks = 3;

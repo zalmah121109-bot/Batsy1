@@ -17,7 +17,7 @@ public final class ScareOverlay {
     private static final ResourceLocation FACE = Platform.id("textures/gui/scare.png");
     private static final ResourceLocation VISOR = Platform.id("textures/gui/visor.png");
     private static final ResourceLocation DREAD = Platform.id("textures/gui/dread.png");
-    private static long lastBeat;
+    private static long lastBeat, lastDrone;
     private static final long PEEK = 450, TOTAL = 1500;
     private static long start = -TOTAL;
     private static int variant;
@@ -62,6 +62,10 @@ public final class ScareOverlay {
         if (now - lastBeat > 1300 - (long) (850 * power)) {
             lastBeat = now;
             mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.HEART.get(), 1.0F, 0.3F + 0.7F * power));
+        }
+        if (now - lastDrone > 6500) {
+            lastDrone = now;
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.DRONE.get(), 1.0F, 0.35F + 0.6F * power));
         }
         float pulse = (float) Math.exp(-(now - lastBeat) / 180.0D);
         g.setColor(1.0F, 1.0F, 1.0F, Math.min(1.0F, power * (0.6F + 0.4F * pulse)));

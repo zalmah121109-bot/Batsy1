@@ -79,7 +79,10 @@ public final class Director {
         if (cd <= 0) {
             // На поздних стадиях он иногда снова просто следит
             int act = stage > 1 && r.nextInt(3) == 0 ? stage - 1 : stage;
-            cd = level.isNight() && r.nextInt(2) == 0 && spawnInTree(p) || act > 1 && r.nextInt(5) < 2 && spawnHanging(p) || spawn(p, act) ? 90 + r.nextInt(150) : 5;
+            boolean came = level.isNight() && r.nextInt(2) == 0 && spawnInTree(p) || act > 1 && r.nextInt(5) < 2 && spawnHanging(p) || spawn(p, act);
+            // Низкий гул: он где-то рядом
+            if (came) whisper(p, ModSounds.DRONE.get(), p.position(), 0.5F, 0.85F);
+            cd = came ? 90 + r.nextInt(150) : 5;
         }
         COOLDOWN.put(p.getUUID(), cd);
     }
@@ -87,14 +90,20 @@ public final class Director {
     /** Звуки за спиной, которые слышит только сам игрок. */
     private static void mimic(ServerPlayer p, RandomSource r) {
         Vec3 pos = p.position().subtract(p.getViewVector(1.0F).multiply(5, 0, 5));
-        SoundEvent s = switch (r.nextInt(4)) {
+        SoundEvent s = switch (r.nextInt(5)) {
             case 0 -> SoundType.STONE.getStepSound();
             case 1 -> SoundEvents.WOODEN_DOOR_OPEN;
             case 2 -> ModSounds.TICKING.get();
+            case 3 -> ModSounds.BREATH.get();
             default -> ModSounds.STEP.get();
         };
+        whisper(p, s, pos, 0.8F, 0.9F);
+    }
+
+    /** Звук, который слышит только этот игрок. */
+    private static void whisper(ServerPlayer p, SoundEvent s, Vec3 pos, float volume, float pitch) {
         p.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(s),
-                SoundSource.HOSTILE, pos.x, pos.y, pos.z, 0.8F, 0.9F, r.nextLong()));
+                SoundSource.HOSTILE, pos.x, pos.y, pos.z, volume, pitch, p.getRandom().nextLong()));
     }
 
     public static boolean spawn(ServerPlayer p, int stage) {
@@ -185,6 +194,7 @@ public final class Director {
         for (int dy = 0; dy < 46; dy++) {
             BlockPos pos = base.below(dy);
             BlockPos under = pos.below();
+            if (BetsyEntity.inSun(level, pos.above(2))) continue;
             if (level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)
                     && free(level, pos) && free(level, pos.above()) && free(level, pos.above(2))) return pos;
         }

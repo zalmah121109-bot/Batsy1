@@ -46,5 +46,17 @@
     "sounds": [
       "betsy:heart"
     ]
+  },
+  "breath": {
+    "subtitle": "subtitles.betsy.breath",
+    "sounds": [
+      "betsy:breath"
+    ]
+  },
+  "drone": {
+    "subtitle": "subtitles.betsy.drone",
+    "sounds": [
+      "betsy:drone"
+    ]
   }
 }

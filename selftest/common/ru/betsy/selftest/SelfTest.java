@@ -153,6 +153,18 @@ public class SelfTest {
             if (n == 60) p.teleportTo(w, e.getX() + 2, gy, e.getZ(), 0, 0);
             return e == null ? (hits == 0 ? "ok vanished when approached at " + n : "FAIL attacked from tree") : null;
         }));
+        steps.add(new Step("sun-open", 300, () -> { w.setDayTime(6000); put(0, 14); }, n -> {
+            if (n == 25) { look(new Vec3(ox, gy + 1.6, oz + 14)); SHOTS.add("sun"); }
+            if (hits > 0) return "FAIL hit in sunlight"; return one() == null ? "ok burned away at " + n : null;
+        }));
+        steps.add(new Step("sun-shade", 1500, () -> { w.setDayTime(6000); fill(-9, 5, 6, 9, 5, 26, stone); fill(-3, 0, 12, 3, 4, 12, stone); }, n -> {
+            if (n < 30) return null; if (n == 30) { put(0, 16); return null; }
+            BetsyEntity e = one(); if (e == null) return "FAIL vanished at " + n + " " + extra;
+            if (n < 500 && hits > 0) return "FAIL hit in sunlight at " + n;
+            if (e.isHiding() && extra.isEmpty()) extra = "waits in shade from " + n;
+            if (n == 500) { if (extra.isEmpty()) return "FAIL never hid " + pos(e); extra += " " + pos(e); w.setDayTime(18000); }
+            return hits > 0 ? "ok " + extra + "; night hit at " + n : null;
+        }));
         steps.add(new Step("death", 80, () -> { need(Director.spawn(p, 3), "spawn=false"); }, n -> {
             BetsyEntity e = one(); if (n == 5) { extra = "hp=" + e.getHealth(); e.hurt(w.damageSources().playerAttack(p), 1000); }
             if (n < 40) return null; int k = 0; for (ItemEntity i : w.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(60))) k += i.getItem().getCount();
@@ -161,6 +173,7 @@ public class SelfTest {
         steps.add(new Step("director", 900, () -> Director.setStage(p, 3), n -> all().isEmpty() ? null : "ok spawned by itself at " + n));
     }
     static int hideAt;
+    static void put(int x, int z) { BetsyEntity e = Platform.entityType().create(w); e.moveTo(ox + x, gy, oz + z, 180, 0); e.setup(p, 3); w.addFreshEntity(e); }
 
     public static void serverTick(MinecraftServer s) {
         if (done || s.getPlayerList().getPlayers().isEmpty()) return;
@@ -172,6 +185,7 @@ public class SelfTest {
                 w.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, s);
                 ox = Math.floor(p.getX()) + .5; oz = Math.floor(p.getZ()) + .5; gy = p.getBlockY(); build(); log("world ready y=" + gy);
             }
+            if (warm % 5 == 0) w.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(100), m -> !(m instanceof BetsyEntity)).forEach(net.minecraft.world.entity.Mob::discard);
             float lost = 20 - p.getHealth(); if (lost > 1) { hits++; lastDmg = lost; p.setHealth(20); }
             if (idx < 0 || t < 0) { if (idx < 0) { idx = 0; t = -30; reset(); } if (++t < 0) return; begin(); return; }
             Step st = steps.get(idx); t++;
