@@ -25,10 +25,12 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         fore_l = root.getChild("body").getChild("arm_l").getChild("fore_l");
         leg_l = root.getChild("leg_l");
         shin_l = root.getChild("leg_l").getChild("shin_l");
+        foot_l = root.getChild("leg_l").getChild("shin_l").getChild("foot_l");
         arm_r = root.getChild("body").getChild("arm_r");
         fore_r = root.getChild("body").getChild("arm_r").getChild("fore_r");
         leg_r = root.getChild("leg_r");
         shin_r = root.getChild("leg_r").getChild("shin_r");
+        foot_r = root.getChild("leg_r").getChild("shin_r").getChild("foot_r");
     }
 
     public static LayerDefinition createLayer() {
