@@ -181,7 +181,8 @@ public final class Director {
         double dist = stage == BetsyEntity.WATCH ? 14 + r.nextInt(18) : 12 + r.nextInt(14);
         BlockPos base = BlockPos.containing(p.getX() + Math.cos(angle) * dist, p.getY() + 6, p.getZ() + Math.sin(angle) * dist);
         if (!level.isLoaded(base)) return null;
-        for (int dy = 0; dy < 14; dy++) {
+        // Игрок может стоять на столбе или крыше: ищем землю глубоко внизу
+        for (int dy = 0; dy < 46; dy++) {
             BlockPos pos = base.below(dy);
             BlockPos under = pos.below();
             if (level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)

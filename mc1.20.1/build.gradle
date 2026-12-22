@@ -20,6 +20,7 @@ legacyForge {
     runs {
         client { client() }
         server { server() }
+        gameTestServer { type = 'gameTestServer' }
     }
     mods {
         betsy { sourceSet sourceSets.main }

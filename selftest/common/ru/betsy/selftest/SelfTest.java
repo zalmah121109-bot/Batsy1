@@ -147,7 +147,7 @@ public class SelfTest {
             if (n > 40 && !e.isHanging() && e.onGround() && !extra.contains("landed")) extra += " landed at " + n;
             return hits > 0 ? "ok " + extra + " hit at " + n : null;
         }));
-        steps.add(new Step("tree", 500, () -> { BlockState lv = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true); fill(-18, 9, 8, 18, 10, 24, lv); p.setYRot(180); tp(0, 0, 0, 180, 0); need(Director.spawnInTree(p), "spawn=false"); need(one().isHanging(), "not hanging"); }, n -> {
+        steps.add(new Step("tree", 500, () -> { BlockState lv = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true); fill(-18, 9, 8, 18, 10, 24, lv); tp(0, 0, 0, 180, 0); p.setYHeadRot(180); need(Director.spawnInTree(p), "spawn=false"); need(one().isHanging(), "not hanging"); }, n -> {
             BetsyEntity e = one();
             if (n < 60) { if (e == null) return "FAIL vanished early at " + n; if (n == 25) look(e.getEyePosition()); if (n == 32) SHOTS.add("tree"); return null; }
             if (n == 60) p.teleportTo(w, e.getX() + 2, gy, e.getZ(), 0, 0);
