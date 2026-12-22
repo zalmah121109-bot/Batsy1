@@ -107,7 +107,7 @@ public class BetsyEntity extends Monster {
         if (isSeenBy(target)) seenTicks++;
         if (stage == WATCH) {
             // На дереве: молча следит и пропадает, если подойти или долго смотреть
-            if (seenTicks > 100 || distanceTo(target) < 6 || life > 2400) vanish(level);
+            if (seenTicks > 100 || dx * dx + dz * dz < 36.0D || life > 2400) vanish(level);
             return;
         }
         if (life % 80 == 0) playSound(ModSounds.TICKING.get(), 0.7F, 0.6F);

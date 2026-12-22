@@ -36,7 +36,8 @@ public final class ScareOverlay {
         Minecraft mc = Minecraft.getInstance();
         int w = g.guiWidth(), h = g.guiHeight();
         g.pose().pushPose();
-        g.pose().translate(0.0F, 0.0F, 400.0F);
+        // Выше всех слоёв интерфейса: в 1.21.1 каждый слой поднят ещё на 200
+        g.pose().translate(0.0F, 0.0F, 8000.0F);
         RenderSystem.enableBlend();
         if (mc.player != null && MaskItem.isWorn(mc.player) && mc.options.getCameraType().isFirstPerson()) {
             g.blit(VISOR, 0, 0, w, h, 0.0F, 0.0F, 256, 256, 256, 256);
