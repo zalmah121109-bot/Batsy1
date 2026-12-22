@@ -176,7 +176,7 @@ public class BetsyEntity extends Monster {
             tickPoses();
             if (tickCount < 3) System.arraycopy(poseNow, 0, poseOld, 0, poseNow.length);
         }
-        if (level().isClientSide && !isHiding() && getRandom().nextInt(4) == 0) {
+        if (level().isClientSide && !isHiding() && !isHanging() && getRandom().nextInt(4) == 0) {
             double x = getRandomX(0.5D), y = getY() + 0.8D + getRandom().nextDouble() * 1.8D, z = getRandomZ(0.5D);
             level().addParticle(ParticleTypes.SMOKE, x, y, z, 0.0D, 0.03D, 0.0D);
             if (isAggressive()) level().addParticle(ParticleTypes.SMALL_FLAME, x, y, z, 0.0D, 0.02D, 0.0D);

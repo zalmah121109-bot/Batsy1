@@ -1,5 +1,9 @@
 package ru.betsy.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
@@ -13,6 +17,10 @@ public final class ClientSetup {
         bus.addListener(ClientSetup::renderers);
         bus.addListener(ClientSetup::layers);
         NeoForge.EVENT_BUS.addListener(ClientSetup::gui);
+    }
+
+    public static void drawGlow(BetsyModel model, PoseStack pose, VertexConsumer buffer) {
+        model.renderToBuffer(pose, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
     }
 
     private static void renderers(EntityRenderersEvent.RegisterRenderers event) {

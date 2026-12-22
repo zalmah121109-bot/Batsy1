@@ -11,7 +11,7 @@ import net.minecraft.util.Mth;
 import ru.betsy.BetsyEntity;
 
 public class BetsyModel extends HierarchicalModel<BetsyEntity> {
-    private final ModelPart root, body, key, head, jaw, ear_l, ear_r, arm_l, fore_l, hand_l, leg_l, shin_l, foot_l, arm_r, fore_r, hand_r, leg_r, shin_r, foot_r;
+    private final ModelPart root, body, key, head, jaw, ear_l, ear_r, arm_l, web_l, fore_l, webf_l, hand_l, leg_l, shin_l, foot_l, arm_r, web_r, fore_r, hand_r, leg_r, shin_r, foot_r;
 
     public BetsyModel(ModelPart root) {
         this.root = root;
@@ -22,12 +22,15 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         ear_l = root.getChild("body").getChild("head").getChild("ear_l");
         ear_r = root.getChild("body").getChild("head").getChild("ear_r");
         arm_l = root.getChild("body").getChild("arm_l");
+        web_l = root.getChild("body").getChild("arm_l").getChild("web_l");
         fore_l = root.getChild("body").getChild("arm_l").getChild("fore_l");
+        webf_l = root.getChild("body").getChild("arm_l").getChild("fore_l").getChild("webf_l");
         hand_l = root.getChild("body").getChild("arm_l").getChild("fore_l").getChild("hand_l");
         leg_l = root.getChild("leg_l");
         shin_l = root.getChild("leg_l").getChild("shin_l");
         foot_l = root.getChild("leg_l").getChild("shin_l").getChild("foot_l");
         arm_r = root.getChild("body").getChild("arm_r");
+        web_r = root.getChild("body").getChild("arm_r").getChild("web_r");
         fore_r = root.getChild("body").getChild("arm_r").getChild("fore_r");
         hand_r = root.getChild("body").getChild("arm_r").getChild("fore_r").getChild("hand_r");
         leg_r = root.getChild("leg_r");
@@ -116,17 +119,21 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
                 .texOffs(64, 50).addBox(-2.0F, -2.5F, -2.5F, 4.0F, 3.0F, 5.0F)
                 .texOffs(88, 65).addBox(-1.5F, -3.2F, -1.5F, 3.0F, 1.0F, 3.0F)
                 .texOffs(50, 28).addBox(-1.5F, 0.0F, -1.5F, 3.0F, 9.0F, 3.0F)
-                .texOffs(100, 65).addBox(-1.0F, 9.0F, -1.0F, 2.0F, 2.0F, 2.0F)
-                .texOffs(0, 0).addBox(0.0F, -1.0F, 1.0F, 0.0F, 17.0F, 11.0F)
-                .texOffs(82, 28).addBox(-0.5F, -0.5F, 1.5F, 1.0F, 1.0F, 9.0F),
+                .texOffs(100, 65).addBox(-1.0F, 9.0F, -1.0F, 2.0F, 2.0F, 2.0F),
                 PartPose.offsetAndRotation(6.0F, -14.0F, 0.0F, -0.2F, 0.5F, -0.2F));
+        PartDefinition web_l = arm_l.addOrReplaceChild("web_l", CubeListBuilder.create()
+                .texOffs(0, 0).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 11.0F)
+                .texOffs(82, 28).addBox(-0.5F, -0.5F, 0.5F, 1.0F, 1.0F, 9.0F),
+                PartPose.offsetAndRotation(0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F));
         PartDefinition fore_l = arm_l.addOrReplaceChild("fore_l", CubeListBuilder.create()
                 .texOffs(108, 65).addBox(-1.0F, -1.0F, -1.0F, 2.0F, 2.0F, 2.0F)
                 .texOffs(70, 28).addBox(-1.5F, 1.0F, -1.5F, 3.0F, 8.0F, 3.0F)
                 .texOffs(12, 58).addBox(-2.0F, 2.0F, -2.0F, 4.0F, 3.0F, 4.0F)
-                .texOffs(40, 65).addBox(-1.0F, 9.0F, -1.0F, 2.0F, 3.0F, 2.0F)
-                .texOffs(22, 0).addBox(0.0F, -3.0F, 1.0F, 0.0F, 14.0F, 10.0F),
+                .texOffs(40, 65).addBox(-1.0F, 9.0F, -1.0F, 2.0F, 3.0F, 2.0F),
                 PartPose.offsetAndRotation(0.0F, 11.0F, 0.0F, -0.45F, 0.0F, 0.05F));
+        PartDefinition webf_l = fore_l.addOrReplaceChild("webf_l", CubeListBuilder.create()
+                .texOffs(22, 0).addBox(0.0F, -3.0F, 0.0F, 0.0F, 14.0F, 10.0F),
+                PartPose.offsetAndRotation(0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F));
         PartDefinition hand_l = fore_l.addOrReplaceChild("hand_l", CubeListBuilder.create()
                 .texOffs(116, 65).addBox(-1.5F, 0.0F, -1.0F, 3.0F, 2.0F, 2.0F),
                 PartPose.offsetAndRotation(0.0F, 12.0F, 0.0F, 0.15F, 0.0F, 0.0F));
@@ -179,10 +186,12 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
                 .texOffs(64, 50).addBox(-2.0F, -2.5F, -2.5F, 4.0F, 3.0F, 5.0F)
                 .texOffs(88, 65).addBox(-1.5F, -3.2F, -1.5F, 3.0F, 1.0F, 3.0F)
                 .texOffs(50, 28).addBox(-1.5F, 0.0F, -1.5F, 3.0F, 9.0F, 3.0F)
-                .texOffs(100, 65).addBox(-1.0F, 9.0F, -1.0F, 2.0F, 2.0F, 2.0F)
-                .texOffs(0, 0).addBox(0.0F, -1.0F, 1.0F, 0.0F, 17.0F, 11.0F)
-                .texOffs(82, 28).addBox(-0.5F, -0.5F, 1.5F, 1.0F, 1.0F, 9.0F),
+                .texOffs(100, 65).addBox(-1.0F, 9.0F, -1.0F, 2.0F, 2.0F, 2.0F),
                 PartPose.offsetAndRotation(-6.0F, -14.0F, 0.0F, -0.2F, -0.5F, 0.2F));
+        PartDefinition web_r = arm_r.addOrReplaceChild("web_r", CubeListBuilder.create()
+                .texOffs(0, 0).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 11.0F)
+                .texOffs(82, 28).addBox(-0.5F, -0.5F, 0.5F, 1.0F, 1.0F, 9.0F),
+                PartPose.offsetAndRotation(0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F));
         PartDefinition fore_r = arm_r.addOrReplaceChild("fore_r", CubeListBuilder.create()
                 .texOffs(108, 65).addBox(-1.0F, -1.0F, -1.0F, 2.0F, 2.0F, 2.0F)
                 .texOffs(66, 28).addBox(-0.5F, 1.0F, -0.5F, 1.0F, 11.0F, 1.0F)
@@ -268,51 +277,75 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         body.zRot = Mth.cos(ph) * amt * 0.06F;
         arm_l.xRot = -0.2F - Mth.sin(ph) * amt * 0.45F + Mth.sin(age * 0.07F) * 0.03F;
         arm_r.xRot = -0.2F + Mth.sin(ph) * amt * 0.45F - Mth.sin(age * 0.07F) * 0.03F;
+        arm_l.zRot = -0.34F - amt * 0.06F;
+        arm_r.zRot = 0.34F + amt * 0.06F;
         head.xRot = -0.28F - amt * 0.1F + hp;
         head.yRot = hy;
         head.zRot = tilt;
+        web_l.zScale = 0.45F;
+        web_r.zScale = 0.45F;
+        webf_l.zScale = 0.4F;
 
         // Тянет когти к жертве
         float reach = angry * (1.0F - air);
         jaw.xRot = Mth.lerp(reach, jaw.xRot, 0.95F + Mth.sin(age * 0.9F) * 0.2F);
         arm_l.xRot = Mth.lerp(reach, arm_l.xRot, -1.8F + Mth.sin(age * 0.5F) * 0.15F);
         arm_r.xRot = Mth.lerp(reach, arm_r.xRot, -1.5F - Mth.sin(age * 0.5F) * 0.15F);
+        arm_l.yRot = Mth.lerp(reach, arm_l.yRot, 0.1F);
+        arm_r.yRot = Mth.lerp(reach, arm_r.yRot, -0.1F);
+        arm_l.zRot = Mth.lerp(reach, arm_l.zRot, -0.3F);
+        arm_r.zRot = Mth.lerp(reach, arm_r.zRot, 0.3F);
+        web_l.zScale = Mth.lerp(reach, web_l.zScale, 0.35F);
+        web_r.zScale = Mth.lerp(reach, web_r.zScale, 0.35F);
+        webf_l.zScale = Mth.lerp(reach, webf_l.zScale, 0.3F);
         fore_l.xRot = Mth.lerp(reach, fore_l.xRot, -0.35F + Mth.sin(age * 0.4F) * 0.12F);
         fore_r.xRot = Mth.lerp(reach, fore_r.xRot, -0.3F - Mth.sin(age * 0.43F) * 0.12F);
         body.xRot = Mth.lerp(reach, body.xRot, 0.5F + Mth.sin(age * 2.3F) * 0.012F);
 
         // Погоня: галоп на четвереньках
         float run = angry * (1.0F - air) * Mth.clamp((amt - 0.25F) * 2.5F, 0.0F, 1.0F);
-        root.y = Mth.lerp(run, root.y, -0.4F - Mth.sin(ph + 0.6F) * 1.7F);
-        root.z = Mth.lerp(run, root.z, 6.0F);
-        body.xRot = Mth.lerp(run, body.xRot, 1.2F + Mth.sin(ph + 0.3F) * 0.16F);
-        body.yRot = Mth.lerp(run, body.yRot, Mth.sin(ph) * 0.07F);
-        body.zRot = Mth.lerp(run, body.zRot, Mth.cos(ph) * 0.05F);
-        head.xRot = Mth.lerp(run, head.xRot, -1.12F - Mth.sin(ph + 0.3F) * 0.12F + hp);
-        head.zRot = Mth.lerp(run, head.zRot, Mth.sin(ph * 0.5F) * 0.08F);
-        jaw.xRot = Mth.lerp(run, jaw.xRot, 0.75F + Math.max(0.0F, Mth.sin(ph)) * 0.45F);
+        root.y = Mth.lerp(run, root.y, 9.6F + 0.9F * Mth.sin(ph) + 0.4F * Mth.cos(ph));
+        root.z = Mth.lerp(run, root.z, 7.0F);
+        body.xRot = Mth.lerp(run, body.xRot, 1.45F + 0.06F * Mth.sin(ph) + 0.05F * Mth.cos(ph));
+        body.yRot = Mth.lerp(run, body.yRot, 0.0F);
+        body.zRot = Mth.lerp(run, body.zRot, 0.0F);
+        head.xRot = Mth.lerp(run, head.xRot, -1.27F - 0.06F * Mth.sin(ph) - 0.05F * Mth.cos(ph) + hp);
+        head.zRot = Mth.lerp(run, head.zRot, 0.0F);
+        jaw.xRot = Mth.lerp(run, jaw.xRot, 0.85F + 0.25F * Mth.sin(ph));
         ear_l.xRot = Mth.lerp(run, ear_l.xRot, -0.95F - Mth.sin(ph) * 0.12F);
         ear_r.xRot = Mth.lerp(run, ear_r.xRot, -0.8F - Mth.sin(ph) * 0.12F);
         ear_l.zRot = Mth.lerp(run, ear_l.zRot, 0.35F);
         ear_r.zRot = Mth.lerp(run, ear_r.zRot, -0.45F);
-        arm_l.xRot = Mth.lerp(run, arm_l.xRot, -1.2F + Mth.sin(ph) * 0.8F);
-        arm_r.xRot = Mth.lerp(run, arm_r.xRot, -1.2F + Mth.sin(ph - 0.75F) * 0.8F);
-        arm_l.yRot = Mth.lerp(run, arm_l.yRot, 0.15F);
-        arm_r.yRot = Mth.lerp(run, arm_r.yRot, -0.15F);
-        arm_l.zRot = Mth.lerp(run, arm_l.zRot, -0.14F);
-        arm_r.zRot = Mth.lerp(run, arm_r.zRot, 0.14F);
-        fore_l.xRot = Mth.lerp(run, fore_l.xRot, -0.55F - Math.max(0.0F, Mth.cos(ph)) * 0.95F);
-        fore_r.xRot = Mth.lerp(run, fore_r.xRot, -0.55F - Math.max(0.0F, Mth.cos(ph - 0.75F)) * 0.95F);
-        hand_l.xRot = Mth.lerp(run, hand_l.xRot, -0.35F + Math.max(0.0F, Mth.cos(ph)) * 0.7F);
-        hand_r.xRot = Mth.lerp(run, hand_r.xRot, -0.35F + Math.max(0.0F, Mth.cos(ph - 0.75F)) * 0.7F);
-        leg_l.xRot = Mth.lerp(run, leg_l.xRot, -0.45F - Mth.sin(ph + 0.5F) * 0.85F);
-        leg_r.xRot = Mth.lerp(run, leg_r.xRot, -0.45F - Mth.sin(ph) * 0.85F);
-        shin_l.xRot = Mth.lerp(run, shin_l.xRot, 0.75F + Math.max(0.0F, -Mth.cos(ph + 0.5F)) * 0.95F);
-        shin_r.xRot = Mth.lerp(run, shin_r.xRot, 0.75F + Math.max(0.0F, -Mth.cos(ph)) * 0.95F);
-        foot_l.xRot = Mth.lerp(run, foot_l.xRot, -0.15F + Mth.sin(ph + 0.5F) * 0.4F);
-        foot_r.xRot = Mth.lerp(run, foot_r.xRot, -0.15F + Mth.sin(ph) * 0.4F);
+        arm_l.xRot = Mth.lerp(run, arm_l.xRot, -0.701F + 0.16F * Mth.sin(ph) - 0.205F * Mth.cos(ph) - 0.087F * Mth.sin(ph * 2.0F) - 0.095F * Mth.cos(ph * 2.0F));
+        arm_l.yRot = Mth.lerp(run, arm_l.yRot, 0.084F - 0.981F * Mth.sin(ph) - 0.628F * Mth.cos(ph) + 0.251F * Mth.sin(ph * 2.0F) - 0.048F * Mth.cos(ph * 2.0F));
+        arm_l.zRot = Mth.lerp(run, arm_l.zRot, -1.496F + 0.321F * Mth.sin(ph) + 0.403F * Mth.cos(ph) + 0.043F * Mth.sin(ph * 2.0F) - 0.012F * Mth.cos(ph * 2.0F));
+        fore_l.xRot = Mth.lerp(run, fore_l.xRot, -2.045F + 1.342F * Mth.sin(ph) - 0.125F * Mth.cos(ph) - 0.16F * Mth.sin(ph * 2.0F) + 0.167F * Mth.cos(ph * 2.0F));
+        fore_l.zRot = Mth.lerp(run, fore_l.zRot, 1.656F + 0.741F * Mth.sin(ph) + 0.312F * Mth.cos(ph) - 0.024F * Mth.sin(ph * 2.0F) + 0.102F * Mth.cos(ph * 2.0F));
+        hand_l.xRot = Mth.lerp(run, hand_l.xRot, -0.802F - 0.408F * Mth.sin(ph) + 0.891F * Mth.cos(ph) - 0.141F * Mth.sin(ph * 2.0F) - 0.285F * Mth.cos(ph * 2.0F));
+        leg_l.xRot = Mth.lerp(run, leg_l.xRot, -0.881F - 0.393F * Mth.sin(ph) + 0.707F * Mth.cos(ph) + 0.065F * Mth.sin(ph * 2.0F) + 0.041F * Mth.cos(ph * 2.0F));
+        leg_l.yRot = Mth.lerp(run, leg_l.yRot, -0.493F - 0.095F * Mth.sin(ph) + 0.389F * Mth.cos(ph) - 0.157F * Mth.sin(ph * 2.0F) - 0.092F * Mth.cos(ph * 2.0F));
+        leg_l.zRot = Mth.lerp(run, leg_l.zRot, -0.466F - 0.136F * Mth.sin(ph) - 0.48F * Mth.cos(ph) - 0.264F * Mth.sin(ph * 2.0F) + 0.136F * Mth.cos(ph * 2.0F));
+        shin_l.xRot = Mth.lerp(run, shin_l.xRot, 1.994F + 0.346F * Mth.sin(ph) + 0.072F * Mth.cos(ph) + 0.176F * Mth.sin(ph * 2.0F) - 0.155F * Mth.cos(ph * 2.0F));
+        foot_l.xRot = Mth.lerp(run, foot_l.xRot, -0.793F + 0.255F * Mth.sin(ph) - 0.365F * Mth.cos(ph) + 0.117F * Mth.sin(ph * 2.0F) + 0.124F * Mth.cos(ph * 2.0F));
+        arm_r.xRot = Mth.lerp(run, arm_r.xRot, -0.701F - 0.098F * Mth.sin(ph) - 0.241F * Mth.cos(ph) - 0.038F * Mth.sin(ph * 2.0F) + 0.123F * Mth.cos(ph * 2.0F));
+        arm_r.yRot = Mth.lerp(run, arm_r.yRot, -0.084F + 1.033F * Mth.sin(ph) - 0.539F * Mth.cos(ph) + 0.168F * Mth.sin(ph * 2.0F) + 0.192F * Mth.cos(ph * 2.0F));
+        arm_r.zRot = Mth.lerp(run, arm_r.zRot, 1.496F - 0.51F * Mth.sin(ph) + 0.078F * Mth.cos(ph) + 0.032F * Mth.sin(ph * 2.0F) + 0.031F * Mth.cos(ph * 2.0F));
+        fore_r.xRot = Mth.lerp(run, fore_r.xRot, -2.045F + 0.559F * Mth.sin(ph) - 1.226F * Mth.cos(ph) + 0.225F * Mth.sin(ph * 2.0F) + 0.054F * Mth.cos(ph * 2.0F));
+        fore_r.zRot = Mth.lerp(run, fore_r.zRot, -1.656F - 0.64F * Mth.sin(ph) + 0.487F * Mth.cos(ph) - 0.1F * Mth.sin(ph * 2.0F) + 0.03F * Mth.cos(ph * 2.0F));
+        hand_r.xRot = Mth.lerp(run, hand_r.xRot, -0.802F + 0.57F * Mth.sin(ph) + 0.797F * Mth.cos(ph) - 0.175F * Mth.sin(ph * 2.0F) + 0.266F * Mth.cos(ph * 2.0F));
+        leg_r.xRot = Mth.lerp(run, leg_r.xRot, -0.881F + 0.304F * Mth.sin(ph) + 0.749F * Mth.cos(ph) + 0.026F * Mth.sin(ph * 2.0F) - 0.072F * Mth.cos(ph * 2.0F));
+        leg_r.yRot = Mth.lerp(run, leg_r.yRot, 0.493F - 0.244F * Mth.sin(ph) - 0.318F * Mth.cos(ph) + 0.057F * Mth.sin(ph * 2.0F) - 0.173F * Mth.cos(ph * 2.0F));
+        leg_r.zRot = Mth.lerp(run, leg_r.zRot, 0.466F + 0.459F * Mth.sin(ph) + 0.195F * Mth.cos(ph) - 0.189F * Mth.sin(ph * 2.0F) - 0.229F * Mth.cos(ph * 2.0F));
+        shin_r.xRot = Mth.lerp(run, shin_r.xRot, 1.994F + 0.273F * Mth.sin(ph) - 0.224F * Mth.cos(ph) - 0.189F * Mth.sin(ph * 2.0F) - 0.139F * Mth.cos(ph * 2.0F));
+        foot_r.xRot = Mth.lerp(run, foot_r.xRot, -0.793F - 0.124F * Mth.sin(ph) - 0.428F * Mth.cos(ph) + 0.096F * Mth.sin(ph * 2.0F) - 0.141F * Mth.cos(ph * 2.0F));
+        web_l.zScale = Mth.lerp(run, web_l.zScale, 0.42F);
+        web_r.zScale = Mth.lerp(run, web_r.zScale, 0.42F);
+        webf_l.zScale = Mth.lerp(run, webf_l.zScale, 0.35F);
 
         // Прыжок и полёт: ложится на крыло, чем быстрее, тем ниже к горизонту
+        web_l.zScale = Mth.lerp(air, web_l.zScale, 1.0F);
+        web_r.zScale = Mth.lerp(air, web_r.zScale, 1.0F);
+        webf_l.zScale = Mth.lerp(air, webf_l.zScale, 1.0F);
         root.y = Mth.lerp(air, root.y, 0.0F - Mth.cos(fp) * 2.4F * flap);
         body.xRot = Mth.lerp(air, body.xRot, 0.35F + spd * 0.85F + Mth.sin(fp) * 0.06F * flap);
         body.yRot = Mth.lerp(air, body.yRot, 0.0F);
@@ -350,48 +383,70 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         shin_r.xRot = Mth.lerp(hide, shin_r.xRot, 1.9F);
         foot_l.xRot = Mth.lerp(hide, foot_l.xRot, -0.8F);
         foot_r.xRot = Mth.lerp(hide, foot_r.xRot, -0.8F);
-        arm_l.xRot = Mth.lerp(hide, arm_l.xRot, -0.9F);
-        arm_r.xRot = Mth.lerp(hide, arm_r.xRot, -0.9F);
-        fore_l.xRot = Mth.lerp(hide, fore_l.xRot, -0.7F);
-        fore_r.xRot = Mth.lerp(hide, fore_r.xRot, -0.7F);
+        arm_l.xRot = Mth.lerp(hide, arm_l.xRot, -0.274F);
+        arm_l.yRot = Mth.lerp(hide, arm_l.yRot, 0.142F);
+        arm_l.zRot = Mth.lerp(hide, arm_l.zRot, -0.337F);
+        fore_l.xRot = Mth.lerp(hide, fore_l.xRot, -1.093F);
+        fore_l.zRot = Mth.lerp(hide, fore_l.zRot, 0.088F);
+        hand_l.xRot = Mth.lerp(hide, hand_l.xRot, -0.505F);
+        arm_r.xRot = Mth.lerp(hide, arm_r.xRot, -0.274F);
+        arm_r.yRot = Mth.lerp(hide, arm_r.yRot, -0.163F);
+        arm_r.zRot = Mth.lerp(hide, arm_r.zRot, 0.339F);
+        fore_r.xRot = Mth.lerp(hide, fore_r.xRot, -1.093F);
+        fore_r.zRot = Mth.lerp(hide, fore_r.zRot, -0.019F);
+        hand_r.xRot = Mth.lerp(hide, hand_r.xRot, -0.508F);
+        leg_l.zRot = Mth.lerp(hide, leg_l.zRot, -0.108F);
+        leg_r.zRot = Mth.lerp(hide, leg_r.zRot, 0.2F);
+        leg_l.yRot = Mth.lerp(hide, leg_l.yRot, -0.146F);
+        leg_r.yRot = Mth.lerp(hide, leg_r.yRot, 0.2F);
         ear_l.zRot = Mth.lerp(hide, ear_l.zRot, 1.0F);
         ear_r.zRot = Mth.lerp(hide, ear_r.zRot, -1.2F);
 
         // Под потолком: поджала ноги и завернулась в перепонки
         root.zRot = Mth.lerp(hang, root.zRot, 3.14159F);
-        root.y = Mth.lerp(hang, root.y, -15.0F);
+        root.y = Mth.lerp(hang, root.y, -14.259F);
         root.z = Mth.lerp(hang, root.z, 2.0F);
-        leg_l.xRot = Mth.lerp(hang, leg_l.xRot, -1.7F);
-        leg_r.xRot = Mth.lerp(hang, leg_r.xRot, -1.7F);
-        leg_l.zRot = Mth.lerp(hang, leg_l.zRot, -0.12F);
-        leg_r.zRot = Mth.lerp(hang, leg_r.zRot, 0.12F);
-        shin_l.xRot = Mth.lerp(hang, shin_l.xRot, 2.5F);
-        shin_r.xRot = Mth.lerp(hang, shin_r.xRot, 2.5F);
-        foot_l.xRot = Mth.lerp(hang, foot_l.xRot, -0.8F);
-        foot_r.xRot = Mth.lerp(hang, foot_r.xRot, -0.8F);
-        body.xRot = Mth.lerp(hang, body.xRot, 0.3F + Mth.sin(age * 0.05F) * 0.035F);
+        body.xRot = Mth.lerp(hang, body.xRot, 0.244F + Mth.sin(age * 0.05F) * 0.025F);
         body.yRot = Mth.lerp(hang, body.yRot, 0.0F);
         body.zRot = Mth.lerp(hang, body.zRot, Mth.sin(age * 0.031F) * 0.03F);
-        head.xRot = Mth.lerp(hang, head.xRot, 0.15F - hp);
+        head.xRot = Mth.lerp(hang, head.xRot, -0.294F - hp);
         head.yRot = Mth.lerp(hang, head.yRot, -hy);
+        jaw.xRot = Mth.lerp(hang, jaw.xRot, 0.24F);
         ear_l.xRot = Mth.lerp(hang, ear_l.xRot, -0.5F);
         ear_r.xRot = Mth.lerp(hang, ear_r.xRot, -0.4F);
         ear_l.zRot = Mth.lerp(hang, ear_l.zRot, 0.32F);
         ear_r.zRot = Mth.lerp(hang, ear_r.zRot, -0.45F);
-        arm_l.xRot = Mth.lerp(hang, arm_l.xRot, 0.22F + Mth.sin(age * 0.05F) * 0.03F);
-        arm_r.xRot = Mth.lerp(hang, arm_r.xRot, 0.22F + Mth.sin(age * 0.05F) * 0.03F);
-        arm_l.yRot = Mth.lerp(hang, arm_l.yRot, -2.15F);
-        arm_r.yRot = Mth.lerp(hang, arm_r.yRot, 2.15F);
-        arm_l.zRot = Mth.lerp(hang, arm_l.zRot, 0.1F);
-        arm_r.zRot = Mth.lerp(hang, arm_r.zRot, -0.1F);
-        fore_l.xRot = Mth.lerp(hang, fore_l.xRot, 2.45F);
-        fore_r.xRot = Mth.lerp(hang, fore_r.xRot, 2.45F);
-        fore_l.yRot = Mth.lerp(hang, fore_l.yRot, -0.6F);
-        fore_r.yRot = Mth.lerp(hang, fore_r.yRot, -0.9F);
-        fore_l.zRot = Mth.lerp(hang, fore_l.zRot, 0.0F);
-        fore_r.zRot = Mth.lerp(hang, fore_r.zRot, 0.0F);
-        hand_l.xRot = Mth.lerp(hang, hand_l.xRot, 0.55F);
-        hand_r.xRot = Mth.lerp(hang, hand_r.xRot, 0.55F);
+        leg_l.xRot = Mth.lerp(hang, leg_l.xRot, -1.532F);
+        leg_l.yRot = Mth.lerp(hang, leg_l.yRot, 0.0F);
+        leg_l.zRot = Mth.lerp(hang, leg_l.zRot, -0.16F);
+        leg_r.xRot = Mth.lerp(hang, leg_r.xRot, -1.532F);
+        leg_r.yRot = Mth.lerp(hang, leg_r.yRot, 0.0F);
+        leg_r.zRot = Mth.lerp(hang, leg_r.zRot, 0.16F);
+        shin_l.xRot = Mth.lerp(hang, shin_l.xRot, 2.447F);
+        shin_r.xRot = Mth.lerp(hang, shin_r.xRot, 2.447F);
+        foot_l.xRot = Mth.lerp(hang, foot_l.xRot, -0.915F);
+        foot_r.xRot = Mth.lerp(hang, foot_r.xRot, -0.915F);
+        arm_l.xRot = Mth.lerp(hang, arm_l.xRot, -0.355F);
+        arm_l.yRot = Mth.lerp(hang, arm_l.yRot, -0.43F);
+        arm_l.zRot = Mth.lerp(hang, arm_l.zRot, -0.348F);
+        arm_r.xRot = Mth.lerp(hang, arm_r.xRot, -0.592F);
+        arm_r.yRot = Mth.lerp(hang, arm_r.yRot, 0.341F);
+        arm_r.zRot = Mth.lerp(hang, arm_r.zRot, 0.251F);
+        fore_l.xRot = Mth.lerp(hang, fore_l.xRot, -1.14F);
+        fore_l.yRot = Mth.lerp(hang, fore_l.yRot, 1.318F);
+        fore_l.zRot = Mth.lerp(hang, fore_l.zRot, 1.199F);
+        fore_r.xRot = Mth.lerp(hang, fore_r.xRot, -1.326F);
+        fore_r.yRot = Mth.lerp(hang, fore_r.yRot, -1.22F);
+        fore_r.zRot = Mth.lerp(hang, fore_r.zRot, -1.2F);
+        hand_l.xRot = Mth.lerp(hang, hand_l.xRot, 1.0F);
+        hand_l.yRot = Mth.lerp(hang, hand_l.yRot, 0.0F);
+        hand_l.zRot = Mth.lerp(hang, hand_l.zRot, 0.5F);
+        hand_r.xRot = Mth.lerp(hang, hand_r.xRot, 1.0F);
+        hand_r.yRot = Mth.lerp(hang, hand_r.yRot, 0.0F);
+        hand_r.zRot = Mth.lerp(hang, hand_r.zRot, -0.5F);
+        web_l.zScale = Mth.lerp(hang, web_l.zScale, 0.631F);
+        web_r.zScale = Mth.lerp(hang, web_r.zScale, 0.631F);
+        webf_l.zScale = Mth.lerp(hang, webf_l.zScale, 0.343F);
 
         if (age % 37.0F < 4.0F) ear_l.yRot += 0.6F;
         if (age % 53.0F < 4.0F) ear_r.yRot -= 0.6F;
