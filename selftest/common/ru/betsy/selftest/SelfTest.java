@@ -110,7 +110,8 @@ public class SelfTest {
             if (n == 100) { String s = e.getX() + "," + e.getZ(); return s.equals(extra) ? "ok stood still" : "FAIL moved while watched " + extra + " -> " + s; }
             return null;
         }));
-        steps.add(new Step("hunt", 700, () -> need(Director.spawn(p, 3), "spawn=false"), n -> {
+        steps.add(new Step("hunt", 700, () -> { p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); need(Director.spawn(p, 3), "spawn=false"); }, n -> {
+            if (n > 48 && n < 100 && n % 6 == 0) SHOTS.add("run-" + n);
             BetsyEntity e = one(); if (e != null && n % 3 == 0) look(e.getEyePosition());
             if (n == 30) SHOTS.add("hunt-bell"); if (e != null && e.distanceTo(p) < 7 && extra.isEmpty()) { extra = "x"; SHOTS.add("hunt-close"); }
             if (hits > 0) return "ok damage=" + lastDmg + " tick=" + n; if (e == null) return "FAIL vanished at " + n; return null;
@@ -131,19 +132,21 @@ public class SelfTest {
             if (hideAt > 0 && n == hideAt + 200) { extra = "open(" + extra + "; then " + pos(e) + ")"; fill(-2, 0, 0, -2, 2, 0, air); fill(2, 0, 0, 2, 2, 0, air); }
             return null;
         }));
-        steps.add(new Step("fly", 1200, () -> { fill(0, 0, 0, 0, 9, 0, stone); tp(0, 10, 0, 0, 40); need(Director.spawn(p, 3), "spawn=false"); }, n -> {
+        steps.add(new Step("fly", 1200, () -> { p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); fill(0, 0, 0, 0, 9, 0, stone); tp(0, 10, 0, 0, 40); need(Director.spawn(p, 3), "spawn=false"); }, n -> {
             BetsyEntity e = one(); if (e == null) return "FAIL vanished at " + n;
             if (p.getY() < gy + 9 && hits == 0) tp(0, 10, 0, 0, 40);
             if (n % 3 == 0) look(e.getEyePosition());
+            if (e.isFlying() && n % 4 == 0) SHOTS.add("air-" + n);
             if (e.isFlying() && extra.isEmpty()) { extra = "took off at " + n; } if (e.isFlying() && e.getY() > gy + 5 && !extra.contains("shot")) { extra += " shot"; SHOTS.add("fly-attack"); }
             return hits > 0 ? (extra.isEmpty() ? "FAIL hit without flight" : "ok " + extra + " hit at " + n) : null;
         }));
-        steps.add(new Step("hang", 700, () -> { fill(-20, 8, -20, 20, 8, 20, stone); need(Director.spawnHanging(p), "spawn=false"); need(one().isHanging(), "not hanging"); }, n -> {
+        steps.add(new Step("hang", 700, () -> { p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); fill(-20, 8, -20, 20, 8, 20, stone); need(Director.spawnHanging(p), "spawn=false"); need(one().isHanging(), "not hanging"); }, n -> {
             BetsyEntity e = one(); if (e == null) return "FAIL vanished at " + n;
             if (n == 1) extra = "y=" + (e.getY() - gy);
             if (n == 20 && Math.abs(e.getY() - gy - 5) > .01) return "FAIL drifted y=" + (e.getY() - gy);
             if (n == 25) look(e.getEyePosition()); if (n == 30) SHOTS.add("hang-cave");
-            if (n == 40) p.teleportTo(w, e.getX() + 2, gy, e.getZ(), 0, 0);
+            if (n == 34) { p.teleportTo(w, e.getX(), gy, e.getZ() - 5.2, 0, 0); look(e.position().add(0, 1.6, 0)); } if (n > 41 && n < 60) look(e.position().add(0, 1.6, 0)); if (n == 38 || n == 46 || n == 49 || n == 52) SHOTS.add("cave-" + n);
+            if (n == 44) e.hurt(w.damageSources().playerAttack(p), 1);
             if (n > 40 && !e.isHanging() && e.onGround() && !extra.contains("landed")) extra += " landed at " + n;
             return hits > 0 ? "ok " + extra + " hit at " + n : null;
         }));

@@ -11,7 +11,7 @@ import net.minecraft.util.Mth;
 import ru.betsy.BetsyEntity;
 
 public class BetsyModel extends HierarchicalModel<BetsyEntity> {
-    private final ModelPart root, body, key, head, jaw, ear_l, ear_r, arm_l, fore_l, leg_l, shin_l, foot_l, arm_r, fore_r, leg_r, shin_r, foot_r;
+    private final ModelPart root, body, key, head, jaw, ear_l, ear_r, arm_l, fore_l, hand_l, leg_l, shin_l, foot_l, arm_r, fore_r, hand_r, leg_r, shin_r, foot_r;
 
     public BetsyModel(ModelPart root) {
         this.root = root;
@@ -23,11 +23,13 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         ear_r = root.getChild("body").getChild("head").getChild("ear_r");
         arm_l = root.getChild("body").getChild("arm_l");
         fore_l = root.getChild("body").getChild("arm_l").getChild("fore_l");
+        hand_l = root.getChild("body").getChild("arm_l").getChild("fore_l").getChild("hand_l");
         leg_l = root.getChild("leg_l");
         shin_l = root.getChild("leg_l").getChild("shin_l");
         foot_l = root.getChild("leg_l").getChild("shin_l").getChild("foot_l");
         arm_r = root.getChild("body").getChild("arm_r");
         fore_r = root.getChild("body").getChild("arm_r").getChild("fore_r");
+        hand_r = root.getChild("body").getChild("arm_r").getChild("fore_r").getChild("hand_r");
         leg_r = root.getChild("leg_r");
         shin_r = root.getChild("leg_r").getChild("shin_r");
         foot_r = root.getChild("leg_r").getChild("shin_r").getChild("foot_r");
@@ -238,76 +240,160 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
     @Override
     public void setupAnim(BetsyEntity entity, float swing, float amount, float age, float headYaw, float headPitch) {
         root.getAllParts().forEach(ModelPart::resetPose);
-        boolean angry = entity.isAggressive();
-        key.zRot = age * (angry ? 0.35F : 0.06F);
+        float partial = Mth.clamp(age - entity.tickCount, 0.0F, 1.0F);
+        float hang = entity.pose(BetsyEntity.POSE_HANG, partial);
+        float hide = entity.pose(BetsyEntity.POSE_HIDE, partial);
+        float air = entity.pose(BetsyEntity.POSE_AIR, partial);
+        float flap = entity.pose(BetsyEntity.POSE_FLAP, partial);
+        float angry = entity.pose(BetsyEntity.POSE_ANGRY, partial);
+        float spd = entity.pose(BetsyEntity.POSE_SPEED, partial);
 
-        float step = Mth.cos(swing * 0.6F) * amount;
-        leg_l.xRot += step * 0.5F;
-        leg_r.xRot -= step * 0.9F;
-        shin_l.xRot += Math.max(0.0F, -step) * 0.6F;
-        shin_r.xRot += Math.max(0.0F, step) * 0.6F;
-        // Хромает на разбитую ногу
-        root.y += Math.abs(step) * 0.8F;
-        arm_l.xRot -= step * 0.5F;
-        arm_r.xRot += step * 0.5F;
+        key.zRot = age * (entity.isAggressive() ? 0.35F : 0.06F);
+        float ph = swing * 0.6F, fp = age * 0.449F, amt = Math.min(1.0F, amount);
+        float hy = headYaw * Mth.DEG_TO_RAD, hp = headPitch * Mth.DEG_TO_RAD * 0.6F;
+        // Резкий наклон головы раз в несколько секунд
+        float beat = age % 90.0F, tilt = 0.0F;
+        if (beat < 26.0F) tilt = ((int) (age / 90.0F) % 2 == 0 ? 0.55F : -0.55F) * Math.min(1.0F, Math.min(beat / 2.0F, (26.0F - beat) / 4.0F));
 
-        // Дыхание и мелкая дрожь механизма
-        body.xRot += Mth.sin(age * 0.09F) * 0.03F + (angry ? Mth.sin(age * 2.3F) * 0.012F : 0.0F);
+        // Стойка и шаг
+        leg_l.xRot = -0.3F + Mth.sin(ph) * amt * 0.5F;
+        leg_r.xRot = -0.3F - Mth.sin(ph) * amt * 0.75F;
+        shin_l.xRot = 0.5F + Math.max(0.0F, Mth.cos(ph)) * amt * 0.6F;
+        shin_r.xRot = 0.5F + Math.max(0.0F, -Mth.cos(ph)) * amt * 0.8F;
+        foot_l.xRot = -0.2F - Mth.sin(ph) * amt * 0.25F;
+        foot_r.xRot = -0.2F + Mth.sin(ph) * amt * 0.35F;
+        root.y = Math.abs(Mth.sin(ph)) * amt * 0.9F;
+        body.xRot = 0.34F + Mth.sin(age * 0.09F) * 0.03F + amt * 0.1F;
+        body.yRot = Mth.sin(ph) * amt * 0.14F;
+        body.zRot = Mth.cos(ph) * amt * 0.06F;
+        arm_l.xRot = -0.2F - Mth.sin(ph) * amt * 0.45F + Mth.sin(age * 0.07F) * 0.03F;
+        arm_r.xRot = -0.2F + Mth.sin(ph) * amt * 0.45F - Mth.sin(age * 0.07F) * 0.03F;
+        head.xRot = -0.28F - amt * 0.1F + hp;
+        head.yRot = hy;
+        head.zRot = tilt;
 
-        head.yRot = headYaw * Mth.DEG_TO_RAD;
-        head.xRot += headPitch * Mth.DEG_TO_RAD * 0.6F;
-        // Резкий наклон головы и подёргивание ушей
-        float beat = age % 90.0F;
-        if (beat < 26.0F) head.zRot = ((int) (age / 90.0F) % 2 == 0 ? 0.55F : -0.55F) * Math.min(1.0F, beat / 2.0F);
+        // Тянет когти к жертве
+        float reach = angry * (1.0F - air);
+        jaw.xRot = Mth.lerp(reach, jaw.xRot, 0.95F + Mth.sin(age * 0.9F) * 0.2F);
+        arm_l.xRot = Mth.lerp(reach, arm_l.xRot, -1.8F + Mth.sin(age * 0.5F) * 0.15F);
+        arm_r.xRot = Mth.lerp(reach, arm_r.xRot, -1.5F - Mth.sin(age * 0.5F) * 0.15F);
+        fore_l.xRot = Mth.lerp(reach, fore_l.xRot, -0.35F + Mth.sin(age * 0.4F) * 0.12F);
+        fore_r.xRot = Mth.lerp(reach, fore_r.xRot, -0.3F - Mth.sin(age * 0.43F) * 0.12F);
+        body.xRot = Mth.lerp(reach, body.xRot, 0.5F + Mth.sin(age * 2.3F) * 0.012F);
+
+        // Погоня: галоп на четвереньках
+        float run = angry * (1.0F - air) * Mth.clamp((amt - 0.25F) * 2.5F, 0.0F, 1.0F);
+        root.y = Mth.lerp(run, root.y, -0.4F - Mth.sin(ph + 0.6F) * 1.7F);
+        root.z = Mth.lerp(run, root.z, 6.0F);
+        body.xRot = Mth.lerp(run, body.xRot, 1.2F + Mth.sin(ph + 0.3F) * 0.16F);
+        body.yRot = Mth.lerp(run, body.yRot, Mth.sin(ph) * 0.07F);
+        body.zRot = Mth.lerp(run, body.zRot, Mth.cos(ph) * 0.05F);
+        head.xRot = Mth.lerp(run, head.xRot, -1.12F - Mth.sin(ph + 0.3F) * 0.12F + hp);
+        head.zRot = Mth.lerp(run, head.zRot, Mth.sin(ph * 0.5F) * 0.08F);
+        jaw.xRot = Mth.lerp(run, jaw.xRot, 0.75F + Math.max(0.0F, Mth.sin(ph)) * 0.45F);
+        ear_l.xRot = Mth.lerp(run, ear_l.xRot, -0.95F - Mth.sin(ph) * 0.12F);
+        ear_r.xRot = Mth.lerp(run, ear_r.xRot, -0.8F - Mth.sin(ph) * 0.12F);
+        ear_l.zRot = Mth.lerp(run, ear_l.zRot, 0.35F);
+        ear_r.zRot = Mth.lerp(run, ear_r.zRot, -0.45F);
+        arm_l.xRot = Mth.lerp(run, arm_l.xRot, -1.2F + Mth.sin(ph) * 0.8F);
+        arm_r.xRot = Mth.lerp(run, arm_r.xRot, -1.2F + Mth.sin(ph - 0.75F) * 0.8F);
+        arm_l.yRot = Mth.lerp(run, arm_l.yRot, 0.15F);
+        arm_r.yRot = Mth.lerp(run, arm_r.yRot, -0.15F);
+        arm_l.zRot = Mth.lerp(run, arm_l.zRot, -0.14F);
+        arm_r.zRot = Mth.lerp(run, arm_r.zRot, 0.14F);
+        fore_l.xRot = Mth.lerp(run, fore_l.xRot, -0.55F - Math.max(0.0F, Mth.cos(ph)) * 0.95F);
+        fore_r.xRot = Mth.lerp(run, fore_r.xRot, -0.55F - Math.max(0.0F, Mth.cos(ph - 0.75F)) * 0.95F);
+        hand_l.xRot = Mth.lerp(run, hand_l.xRot, -0.35F + Math.max(0.0F, Mth.cos(ph)) * 0.7F);
+        hand_r.xRot = Mth.lerp(run, hand_r.xRot, -0.35F + Math.max(0.0F, Mth.cos(ph - 0.75F)) * 0.7F);
+        leg_l.xRot = Mth.lerp(run, leg_l.xRot, -0.45F - Mth.sin(ph + 0.5F) * 0.85F);
+        leg_r.xRot = Mth.lerp(run, leg_r.xRot, -0.45F - Mth.sin(ph) * 0.85F);
+        shin_l.xRot = Mth.lerp(run, shin_l.xRot, 0.75F + Math.max(0.0F, -Mth.cos(ph + 0.5F)) * 0.95F);
+        shin_r.xRot = Mth.lerp(run, shin_r.xRot, 0.75F + Math.max(0.0F, -Mth.cos(ph)) * 0.95F);
+        foot_l.xRot = Mth.lerp(run, foot_l.xRot, -0.15F + Mth.sin(ph + 0.5F) * 0.4F);
+        foot_r.xRot = Mth.lerp(run, foot_r.xRot, -0.15F + Mth.sin(ph) * 0.4F);
+
+        // Прыжок и полёт: ложится на крыло, чем быстрее, тем ниже к горизонту
+        root.y = Mth.lerp(air, root.y, 0.0F - Mth.cos(fp) * 2.4F * flap);
+        body.xRot = Mth.lerp(air, body.xRot, 0.35F + spd * 0.85F + Mth.sin(fp) * 0.06F * flap);
+        body.yRot = Mth.lerp(air, body.yRot, 0.0F);
+        body.zRot = Mth.lerp(air, body.zRot, Mth.sin(age * 0.11F) * 0.09F * flap);
+        head.xRot = Mth.lerp(air, head.xRot, -0.2F - spd * 0.75F - Mth.sin(fp) * 0.06F * flap + hp);
+        jaw.xRot = Mth.lerp(air, jaw.xRot, 0.8F + Mth.sin(age * 0.5F) * 0.15F);
+        ear_l.xRot = Mth.lerp(air, ear_l.xRot, -0.35F - spd * 0.4F);
+        ear_r.xRot = Mth.lerp(air, ear_r.xRot, -0.25F - spd * 0.4F);
+        arm_l.xRot = Mth.lerp(air, arm_l.xRot, 0.0F);
+        arm_r.xRot = Mth.lerp(air, arm_r.xRot, 0.0F);
+        arm_l.yRot = Mth.lerp(air, arm_l.yRot, -1.4F - Mth.cos(fp) * 0.3F * flap);
+        arm_r.yRot = Mth.lerp(air, arm_r.yRot, 1.4F + Mth.cos(fp) * 0.3F * flap);
+        arm_l.zRot = Mth.lerp(air, arm_l.zRot, -1.5F - Mth.sin(fp) * 0.75F * flap);
+        arm_r.zRot = Mth.lerp(air, arm_r.zRot, 1.5F + Mth.sin(fp) * 0.75F * flap);
+        fore_l.xRot = Mth.lerp(air, fore_l.xRot, 0.0F);
+        fore_r.xRot = Mth.lerp(air, fore_r.xRot, 0.0F);
+        fore_l.zRot = Mth.lerp(air, fore_l.zRot, 0.12F + Mth.sin(fp - 1.1F) * 0.55F * flap - Math.max(0.0F, Mth.cos(fp)) * 0.3F * flap);
+        fore_r.zRot = Mth.lerp(air, fore_r.zRot, -0.12F - Mth.sin(fp - 1.1F) * 0.55F * flap + Math.max(0.0F, Mth.cos(fp)) * 0.3F * flap);
+        hand_l.zRot = Mth.lerp(air, hand_l.zRot, Mth.sin(fp - 1.8F) * 0.4F * flap);
+        hand_r.zRot = Mth.lerp(air, hand_r.zRot, -Mth.sin(fp - 1.8F) * 0.4F * flap);
+        leg_l.xRot = Mth.lerp(air, leg_l.xRot, 0.25F + spd * 0.85F + Mth.sin(fp - 0.8F) * 0.12F * flap);
+        leg_r.xRot = Mth.lerp(air, leg_r.xRot, 0.05F + spd * 0.85F + Mth.sin(fp - 1.2F) * 0.12F * flap);
+        shin_l.xRot = Mth.lerp(air, shin_l.xRot, 0.55F + Mth.sin(fp - 1.6F) * 0.18F * flap);
+        shin_r.xRot = Mth.lerp(air, shin_r.xRot, 0.75F + Mth.sin(fp - 2.0F) * 0.18F * flap);
+        foot_l.xRot = Mth.lerp(air, foot_l.xRot, 0.6F);
+        foot_r.xRot = Mth.lerp(air, foot_r.xRot, 0.6F);
+
+        // Засада на корточках
+        root.y = Mth.lerp(hide, root.y, 8.6F);
+        body.xRot = Mth.lerp(hide, body.xRot, 0.8F + Mth.sin(age * 0.06F) * 0.03F);
+        head.xRot = Mth.lerp(hide, head.xRot, -0.73F + hp);
+        leg_l.xRot = Mth.lerp(hide, leg_l.xRot, -1.1F);
+        leg_r.xRot = Mth.lerp(hide, leg_r.xRot, -1.1F);
+        shin_l.xRot = Mth.lerp(hide, shin_l.xRot, 1.9F);
+        shin_r.xRot = Mth.lerp(hide, shin_r.xRot, 1.9F);
+        foot_l.xRot = Mth.lerp(hide, foot_l.xRot, -0.8F);
+        foot_r.xRot = Mth.lerp(hide, foot_r.xRot, -0.8F);
+        arm_l.xRot = Mth.lerp(hide, arm_l.xRot, -0.9F);
+        arm_r.xRot = Mth.lerp(hide, arm_r.xRot, -0.9F);
+        fore_l.xRot = Mth.lerp(hide, fore_l.xRot, -0.7F);
+        fore_r.xRot = Mth.lerp(hide, fore_r.xRot, -0.7F);
+        ear_l.zRot = Mth.lerp(hide, ear_l.zRot, 1.0F);
+        ear_r.zRot = Mth.lerp(hide, ear_r.zRot, -1.2F);
+
+        // Под потолком: поджала ноги и завернулась в перепонки
+        root.zRot = Mth.lerp(hang, root.zRot, 3.14159F);
+        root.y = Mth.lerp(hang, root.y, -15.0F);
+        root.z = Mth.lerp(hang, root.z, 2.0F);
+        leg_l.xRot = Mth.lerp(hang, leg_l.xRot, -1.7F);
+        leg_r.xRot = Mth.lerp(hang, leg_r.xRot, -1.7F);
+        leg_l.zRot = Mth.lerp(hang, leg_l.zRot, -0.12F);
+        leg_r.zRot = Mth.lerp(hang, leg_r.zRot, 0.12F);
+        shin_l.xRot = Mth.lerp(hang, shin_l.xRot, 2.5F);
+        shin_r.xRot = Mth.lerp(hang, shin_r.xRot, 2.5F);
+        foot_l.xRot = Mth.lerp(hang, foot_l.xRot, -0.8F);
+        foot_r.xRot = Mth.lerp(hang, foot_r.xRot, -0.8F);
+        body.xRot = Mth.lerp(hang, body.xRot, 0.3F + Mth.sin(age * 0.05F) * 0.035F);
+        body.yRot = Mth.lerp(hang, body.yRot, 0.0F);
+        body.zRot = Mth.lerp(hang, body.zRot, Mth.sin(age * 0.031F) * 0.03F);
+        head.xRot = Mth.lerp(hang, head.xRot, 0.15F - hp);
+        head.yRot = Mth.lerp(hang, head.yRot, -hy);
+        ear_l.xRot = Mth.lerp(hang, ear_l.xRot, -0.5F);
+        ear_r.xRot = Mth.lerp(hang, ear_r.xRot, -0.4F);
+        ear_l.zRot = Mth.lerp(hang, ear_l.zRot, 0.32F);
+        ear_r.zRot = Mth.lerp(hang, ear_r.zRot, -0.45F);
+        arm_l.xRot = Mth.lerp(hang, arm_l.xRot, 0.22F + Mth.sin(age * 0.05F) * 0.03F);
+        arm_r.xRot = Mth.lerp(hang, arm_r.xRot, 0.22F + Mth.sin(age * 0.05F) * 0.03F);
+        arm_l.yRot = Mth.lerp(hang, arm_l.yRot, -2.15F);
+        arm_r.yRot = Mth.lerp(hang, arm_r.yRot, 2.15F);
+        arm_l.zRot = Mth.lerp(hang, arm_l.zRot, 0.1F);
+        arm_r.zRot = Mth.lerp(hang, arm_r.zRot, -0.1F);
+        fore_l.xRot = Mth.lerp(hang, fore_l.xRot, 2.45F);
+        fore_r.xRot = Mth.lerp(hang, fore_r.xRot, 2.45F);
+        fore_l.yRot = Mth.lerp(hang, fore_l.yRot, -0.6F);
+        fore_r.yRot = Mth.lerp(hang, fore_r.yRot, -0.9F);
+        fore_l.zRot = Mth.lerp(hang, fore_l.zRot, 0.0F);
+        fore_r.zRot = Mth.lerp(hang, fore_r.zRot, 0.0F);
+        hand_l.xRot = Mth.lerp(hang, hand_l.xRot, 0.55F);
+        hand_r.xRot = Mth.lerp(hang, hand_r.xRot, 0.55F);
+
         if (age % 37.0F < 4.0F) ear_l.yRot += 0.6F;
         if (age % 53.0F < 4.0F) ear_r.yRot -= 0.6F;
-
-        if (entity.isHiding()) {
-            // Засада: сидит на корточках, уши прижаты
-            root.y += 8.6F;
-            body.xRot += 0.45F;
-            head.xRot -= 0.45F;
-            leg_l.xRot = leg_r.xRot = -1.1F;
-            shin_l.xRot = shin_r.xRot = 1.9F;
-            foot_l.xRot = foot_r.xRot = -0.8F;
-            arm_l.xRot = arm_r.xRot = -0.9F;
-            fore_l.xRot = fore_r.xRot = -0.7F;
-            ear_l.zRot += 0.5F;
-            ear_r.zRot -= 0.5F;
-        } else if (entity.isHanging()) {
-            // Висит вниз головой, руки сложены на груди
-            root.zRot = Mth.PI;
-            head.yRot = -head.yRot;
-            head.xRot = -headPitch * Mth.DEG_TO_RAD * 0.6F;
-            body.xRot = 0.0F;
-            leg_l.xRot = leg_r.xRot = 0.0F;
-            shin_l.xRot = shin_r.xRot = 0.0F;
-            arm_l.xRot = arm_r.xRot = -0.7F;
-            arm_l.zRot = 0.5F;
-            arm_r.zRot = -0.5F;
-            fore_l.xRot = fore_r.xRot = -1.7F;
-        } else if (angry && !entity.onGround()) {
-            // Прыжок: перепонки расправлены
-            jaw.xRot += 0.7F;
-            arm_l.xRot = arm_r.xRot = 0.0F;
-            arm_l.yRot = -1.4F;
-            arm_r.yRot = 1.4F;
-            arm_l.zRot = -1.35F;
-            arm_r.zRot = 1.35F;
-            if (entity.isFlying()) {
-                float flap = Mth.sin(age * 0.45F) * 0.55F;
-                arm_l.zRot -= flap;
-                arm_r.zRot += flap;
-                body.xRot += 0.25F;
-            }
-            fore_l.xRot = fore_r.xRot = 0.0F;
-            leg_l.xRot = 0.7F;
-            leg_r.xRot = 0.4F;
-        } else if (angry) {
-            // Тянет когти к жертве и дёргает челюстью
-            jaw.xRot += 0.45F + Mth.sin(age * 0.9F) * 0.2F;
-            arm_l.xRot = -1.8F + Mth.sin(age * 0.5F) * 0.15F;
-            arm_r.xRot = -1.5F - Mth.sin(age * 0.5F) * 0.15F;
-        }
     }
 }

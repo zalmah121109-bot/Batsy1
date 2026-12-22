@@ -7,6 +7,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -139,10 +140,42 @@ public class BetsyEntity extends Monster {
         return false;
     }
 
+    // Плавные переходы между позами, считаются только на клиенте
+    public static final int POSE_HANG = 0, POSE_HIDE = 1, POSE_AIR = 2, POSE_FLAP = 3, POSE_ANGRY = 4, POSE_SPEED = 5;
+    private final float[] poseNow = new float[6];
+    private final float[] poseOld = new float[6];
+
+    public float pose(int i, float partial) {
+        return Mth.lerp(partial, poseOld[i], poseNow[i]);
+    }
+
+    private void tickPoses() {
+        double dx = getX() - xo, dz = getZ() - zo;
+        boolean flying = isFlying();
+        float[] goal = {
+            isHanging() ? 1.0F : 0.0F,
+            isHiding() ? 1.0F : 0.0F,
+            flying || isAggressive() && !onGround() ? 1.0F : 0.0F,
+            flying ? 1.0F : 0.0F,
+            isAggressive() ? 1.0F : 0.0F,
+            (float) Math.min(1.0D, Math.sqrt(dx * dx + dz * dz) / 0.3D)
+        };
+        for (int i = 0; i < goal.length; i++) {
+            // Только что появилась: сразу в нужной позе, без перехода
+            poseNow[i] = tickCount < 3 ? goal[i] : poseNow[i] + (goal[i] - poseNow[i]) * (i == POSE_SPEED ? 0.15F : 0.3F);
+            if (Math.abs(goal[i] - poseNow[i]) < 0.01F) poseNow[i] = goal[i];
+        }
+    }
+
     /** Корпус дымит, а в погоне ещё и искрит. */
     @Override
     public void aiStep() {
         super.aiStep();
+        if (level().isClientSide) {
+            System.arraycopy(poseNow, 0, poseOld, 0, poseNow.length);
+            tickPoses();
+            if (tickCount < 3) System.arraycopy(poseNow, 0, poseOld, 0, poseNow.length);
+        }
         if (level().isClientSide && !isHiding() && getRandom().nextInt(4) == 0) {
             double x = getRandomX(0.5D), y = getY() + 0.8D + getRandom().nextDouble() * 1.8D, z = getRandomZ(0.5D);
             level().addParticle(ParticleTypes.SMOKE, x, y, z, 0.0D, 0.03D, 0.0D);
