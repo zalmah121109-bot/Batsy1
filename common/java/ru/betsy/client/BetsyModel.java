@@ -19,6 +19,8 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         key = root.getChild("body").getChild("key");
         head = root.getChild("body").getChild("head");
         jaw = root.getChild("body").getChild("head").getChild("jaw");
+        mand_l = root.getChild("body").getChild("head").getChild("jaw").getChild("mand_l");
+        mand_r = root.getChild("body").getChild("head").getChild("jaw").getChild("mand_r");
         ear_l = root.getChild("body").getChild("head").getChild("ear_l");
         ear_r = root.getChild("body").getChild("head").getChild("ear_r");
         arm_l = root.getChild("body").getChild("arm_l");
