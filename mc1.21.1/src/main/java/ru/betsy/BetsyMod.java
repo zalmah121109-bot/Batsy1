@@ -8,6 +8,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -28,6 +29,7 @@ public class BetsyMod {
 
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, ID);
+    private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(Registries.BLOCK, ID);
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, ID);
 
     public static final Supplier<EntityType<BetsyEntity>> SKREZHET = ENTITIES.register("betsy",
@@ -35,6 +37,10 @@ public class BetsyMod {
                     .sized(0.9F, 2.9F).clientTrackingRange(10).noSave().build("betsy"));
     public static final Supplier<Item> MASK = ITEMS.register("keeper_mask",
             () -> new MaskItem(new Item.Properties().durability(300)));
+    public static final Supplier<Item> TOY = ITEMS.register("wind_up_toy",
+            () -> new ToyItem(new Item.Properties().durability(6)));
+    public static final Supplier<Block> SCRATCHES = BLOCKS.register("scratches", () -> new TraceBlock(false));
+    public static final Supplier<Block> TRACKS = BLOCKS.register("muddy_tracks", () -> new TraceBlock(true));
     public static final Supplier<Item> EGG = ITEMS.register("betsy_spawn_egg",
             () -> new DeferredSpawnEggItem(SKREZHET, 0x32293A, 0xFF8A2A, new Item.Properties()));
 
@@ -51,6 +57,7 @@ public class BetsyMod {
         ModSounds.DRONE = sound("drone");
         ModSounds.MORPH = sound("morph");
         ENTITIES.register(bus);
+        BLOCKS.register(bus);
         ITEMS.register(bus);
         SOUNDS.register(bus);
 
@@ -71,7 +78,10 @@ public class BetsyMod {
     }
 
     private static void creativeTab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.COMBAT) event.accept(MASK.get());
+        if (event.getTabKey() == CreativeModeTabs.COMBAT) {
+            event.accept(MASK.get());
+            event.accept(TOY.get());
+        }
         if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) event.accept(EGG.get());
     }
 

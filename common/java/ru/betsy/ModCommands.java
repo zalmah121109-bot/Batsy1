@@ -34,6 +34,32 @@ public final class ModCommands {
                     c.getSource().sendFailure(Component.translatable("commands.betsy.no_place"));
                     return 0;
                 }))
+                .then(Commands.literal("bed").executes(c -> {
+                    if (Director.bedside(c.getSource().getPlayerOrException())) return 1;
+                    c.getSource().sendFailure(Component.translatable("commands.betsy.no_place"));
+                    return 0;
+                }))
+                .then(Commands.literal("door").executes(c -> {
+                    if (Director.spawnAtDoor(c.getSource().getPlayerOrException())) return 1;
+                    c.getSource().sendFailure(Component.translatable("commands.betsy.no_place"));
+                    return 0;
+                }))
+                .then(Commands.literal("trace").executes(c -> {
+                    if (Traces.leave(c.getSource().getPlayerOrException())) return 1;
+                    c.getSource().sendFailure(Component.translatable("commands.betsy.no_place"));
+                    return 0;
+                }))
+                .then(Commands.literal("memory").executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    c.getSource().sendSuccess(() -> Component.translatable("commands.betsy.memory", Memory.get(p, Memory.MASK), Memory.get(p, Memory.QUIET),
+                            Memory.get(p, Memory.LURE), Memory.get(p, Memory.HIGH), Memory.get(p, Memory.SHELTER)), false);
+                    return 1;
+                }))
+                .then(Commands.literal("forget").executes(c -> {
+                    Memory.forget(c.getSource().getPlayerOrException());
+                    c.getSource().sendSuccess(() -> Component.translatable("commands.betsy.forget"), false);
+                    return 1;
+                }))
                 .then(Commands.literal("scare").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
                     Platform.sendScare(p, p.getRandom().nextInt(8));

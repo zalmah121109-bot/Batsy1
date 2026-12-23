@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "betsy:block/scratches",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "betsy:block/scratches",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "betsy:block/scratches",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "betsy:block/scratches",
+      "y": 270
+    }
+  }
+}

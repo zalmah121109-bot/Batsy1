@@ -1,5 +1,7 @@
 package ru.betsy;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,6 +19,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -30,7 +33,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Бэтси: обгоревшая заводная летучая мышь. Поведение зависит от стадии. */
 public class BetsyEntity extends Monster {
-    public static final int WATCH = 1, STALK = 2, HUNT = 3;
+    public static final int WATCH = 1, STALK = 2, HUNT = 3, BEDSIDE = 4;
     /** Сколько тиков нужно простоять в маске рядом с ним, чтобы он ушёл. */
     private static final int MASK_TICKS = 50;
 
@@ -51,6 +54,10 @@ public class BetsyEntity extends Monster {
     private int sunTicks;
     private Vec3 lastTargetPos;
     private Vec3 targetStep = Vec3.ZERO;
+    private final Set<String> learned = new HashSet<>();
+    private boolean patient;
+    private boolean scared;
+    private int stunned;
 
     public BetsyEntity(EntityType<? extends BetsyEntity> type, Level level) {
         super(type, level);
@@ -71,7 +78,12 @@ public class BetsyEntity extends Monster {
 
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(0, new FloatGoal(this) {
+            @Override
+            public boolean canUse() {
+                return !isSecondForm() && super.canUse(); // болотная форма ныряет, а не всплывает
+            }
+        });
         goalSelector.addGoal(1, new OpenDoorGoal(this, false));
     }
 
@@ -94,9 +106,98 @@ public class BetsyEntity extends Monster {
     private void transform(ServerLevel level) {
         if (isSecondForm()) return;
         setLeftHanded(true);
+        // Болотная бьёт чуть сильнее
+        if (getAttribute(Attributes.ATTACK_DAMAGE) != null) getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(13.0D);
         playSound(ModSounds.MORPH.get(), 2.0F, 1.0F);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1.5D, getZ(), 30, 0.4D, 0.9D, 0.4D, 0.02D);
         level.sendParticles(ParticleTypes.SPLASH, getX(), getY() + 1.5D, getZ(), 40, 0.4D, 0.9D, 0.4D, 0.1D);
+    }
+
+    /** Сколько раз эта уловка уже срабатывала против неё. */
+    private static int knows(Player target, String trick) {
+        return target instanceof ServerPlayer sp ? Memory.get(sp, trick) : 0;
+    }
+
+    /** За одно появление каждая уловка запоминается один раз. */
+    private void learn(Player target, String trick) {
+        if (!(target instanceof ServerPlayer sp) || !learned.add(trick)) return;
+        if (trick.equals(Memory.SHELTER)) Memory.learnShelter(sp);
+        else Memory.learn(sp, trick);
+    }
+
+    /** Сразу появляется в засаде у двери знакомого укрытия и терпеливо ждёт. */
+    public void lurk(ServerPlayer player, BlockPos at) {
+        setup(player, HUNT);
+        setAggressive(false);
+        setShiftKeyDown(true);
+        hideout = at;
+        patient = true;
+        life = 40;
+    }
+
+    /** Стоит у кровати только что проснувшегося игрока. */
+    private void tickBedside(ServerLevel level, Player target) {
+        getNavigation().stop();
+        faceTarget(target);
+        if (life == 5 || life % 70 == 0) playSound(ModSounds.BREATH.get(), 1.0F, 0.8F);
+        if (isSeenBy(target)) seenTicks++;
+        if (seenTicks < 30 && distanceTo(target) < 6 && life < 300) return;
+        boolean attack = target instanceof ServerPlayer sp && Director.stage(sp) >= 3 && getRandom().nextInt(3) == 0;
+        if (attack) {
+            startHunt();
+        } else {
+            if (target instanceof ServerPlayer sp && isSeenBy(target)) Platform.sendScare(sp, 0);
+            vanish(level);
+        }
+    }
+
+    private void startHunt() {
+        stage = HUNT;
+        life = 0;
+        setAggressive(true);
+    }
+
+    /** Тикающая игрушка перебивает шаги игрока, пока она не выучила этот трюк. */
+    private ItemEntity lure(ServerLevel level, Player target) {
+        int known = knows(target, Memory.LURE);
+        if (known >= 5) return null;
+        ItemEntity toy = ToyItem.nearest(level, this, 32.0D);
+        if (toy == null) return null;
+        // Опытная выбирает того, кто ближе
+        if (known >= 2 && distanceTo(target) < distanceTo(toy)) return null;
+        return distanceTo(target) < 4 && hasLineOfSight(target) ? null : toy;
+    }
+
+    /** Бежит к игрушке и ломает её. */
+    private void chaseLure(ServerLevel level, Player target, ItemEntity toy) {
+        heard = toy.position();
+        silence = 0;
+        blockedChecks = 0;
+        getLookControl().setLookAt(toy.getX(), toy.getY(), toy.getZ());
+        if (life % 5 == 0) getNavigation().moveTo(toy, 1.0D);
+        if (distanceTo(toy) > 2.2F) return;
+        level.sendParticles(ParticleTypes.CRIT, toy.getX(), toy.getY() + 0.2D, toy.getZ(), 20, 0.2D, 0.2D, 0.2D, 0.2D);
+        playSound(ModSounds.STEP.get(), 1.5F, 1.6F);
+        toy.discard();
+        stunned = 50; // растерянно вслушивается
+        heard = position();
+        silence = 21;
+        learn(target, Memory.LURE);
+    }
+
+    /** Болотная форма в воде быстрее, чем на берегу кажется безопасным. */
+    private void tickSwim(ServerLevel level, Player target) {
+        getNavigation().stop();
+        faceTarget(target);
+        setAirSupply(getMaxAirSupply());
+        Vec3 goal = target.isInWater() ? target.position().add(0.0D, -0.6D, 0.0D) : heard.add(0.0D, 0.8D, 0.0D);
+        Vec3 to = goal.subtract(position());
+        Vec3 push = to.lengthSqr() > 0.4D ? to.normalize().scale(0.1D) : Vec3.ZERO;
+        if (horizontalCollision) push = push.add(0.0D, 0.16D, 0.0D);
+        setDeltaMovement(getDeltaMovement().scale(0.8D).add(push));
+        hasImpulse = true;
+        if (life % 30 == 0) level.sendParticles(ParticleTypes.BUBBLE, getX(), getY() + 1.5D, getZ(), 12, 0.4D, 0.5D, 0.4D, 0.05D);
+        if (inReach(target)) strike(level, target, 0.0F);
     }
 
     /** Летит к игроку, который забрался наверх. */
@@ -221,6 +322,10 @@ public class BetsyEntity extends Monster {
         }
         getLookControl().setLookAt(target, 60.0F, 60.0F);
 
+        if (stage == BEDSIDE) {
+            tickBedside(level, target);
+            return;
+        }
         if (tickSun(level)) return;
         if (stage == WATCH) {
             tickWatch(level, target);
@@ -311,10 +416,18 @@ public class BetsyEntity extends Monster {
             if (++seenTicks > 160) vanish(level);
             return;
         }
-        if (life % 5 == 0) getNavigation().moveTo(target, 0.88D);
+        ItemEntity toy = lure(level, target);
+        if (toy != null) {
+            chaseLure(level, target, toy);
+            return;
+        }
+        if (life % 5 == 0) {
+            // Чёрная форма заходит со спины
+            Vec3 back = target.position().subtract(target.getViewVector(1.0F).multiply(2.0D, 0.0D, 2.0D));
+            if (distanceTo(target) < 6 || !getNavigation().moveTo(back.x, back.y, back.z, 0.88D)) getNavigation().moveTo(target, 0.88D);
+        }
         if (life % 15 == 0) snuffLight(level);
-        if (life % 100 == 0) playSound(ModSounds.BREATH.get(), 0.9F, 0.9F);
-        else if (life % 50 == 0) playSound(ModSounds.TICKING.get(), 0.7F, 0.8F);
+        if (life % 160 == 0) playSound(ModSounds.BREATH.get(), 0.45F, 0.9F);
         if (inReach(target)) {
             strike(level, target, 5.0F);
             vanish(level);
@@ -334,12 +447,25 @@ public class BetsyEntity extends Monster {
             return;
         }
         setAggressive(true);
+        if (stunned > 0) {
+            stunned--;
+            getNavigation().stop();
+            lastTargetPos = target.position();
+            if (inReach(target)) strike(level, target, 0.0F);
+            return;
+        }
         if (life == 2) playSound(ModSounds.BELL.get(), 4.0F, 1.0F);
         if (life >= 18) transform(level);
         if (life < 40) {
             // Две секунды после удара колокола, чтобы успеть надеть маску
             getNavigation().stop();
             faceTarget(target);
+            return;
+        }
+        ItemEntity toy = isFlying() ? null : lure(level, target);
+        if (toy != null) {
+            chaseLure(level, target, toy);
+            if (inReach(target)) strike(level, target, 0.0F);
             return;
         }
         // Он почти слеп: идёт туда, где слышал игрока в последний раз
@@ -354,12 +480,14 @@ public class BetsyEntity extends Monster {
         if (silence > 40 && life % 100 == 0) {
             // Эхолокация находит и неподвижного игрока, если между ними нет стены
             playSound(ModSounds.ECHO.get(), 2.0F, 1.0F);
-            if (distanceTo(target) < 10 && hasLineOfSight(target)) {
+            // Кто часто замирает, того ищет дальше и дольше
+            if (distanceTo(target) < 10 + 3 * knows(target, Memory.QUIET) && hasLineOfSight(target)) {
                 heard = target.position();
                 silence = 0;
             }
         }
-        if (silence > 260) {
+        if (silence > 260 + 60 * knows(target, Memory.QUIET)) {
+            learn(target, Memory.QUIET);
             vanish(level);
             return;
         }
@@ -367,17 +495,30 @@ public class BetsyEntity extends Monster {
             tickFly(level, target);
             return;
         }
+        if (isSecondForm() && isInWater()) {
+            tickSwim(level, target);
+            return;
+        }
+        if (isSecondForm() && target.isInWater() && silence == 0 && distanceTo(target) < 9) {
+            // Прыгает в воду следом
+            getNavigation().stop();
+            getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), 1.0D);
+            if (inReach(target)) strike(level, target, 0.0F);
+            return;
+        }
         if (life % 20 == 0 && onGround() && distanceTo(target) < 24) {
             blockedChecks = canWalkTo(target.blockPosition()) ? 0 : blockedChecks + 1;
         }
-        if (blockedChecks >= 3) {
+        if (blockedChecks >= (knows(target, Memory.HIGH) >= 2 ? 1 : 3)) {
             // Пешком не добраться: взлететь или устроить засаду
             blockedChecks = 0;
             if (canFlyTo(level, target)) {
+                learn(target, Memory.HIGH);
                 flyTicks = 0;
                 setNoGravity(true);
                 playSound(ModSounds.FLAP.get(), 2.0F, 0.8F);
             } else {
+                learn(target, Memory.SHELTER);
                 startAmbush(level, target);
             }
             return;
@@ -438,9 +579,12 @@ public class BetsyEntity extends Monster {
     private void startAmbush(ServerLevel level, Player target) {
         hideout = null;
         int paths = 0;
+        // Знакомое укрытие: садится ждать прямо у двери
+        BlockPos door = target instanceof ServerPlayer sp && Memory.knowsShelter(sp) ? Traces.nearestDoor(sp, 7) : null;
+        Vec3 center = door == null ? target.position() : Vec3.atBottomCenterOf(door);
         for (int i = 0; i < 80 && hideout == null && paths < 10; i++) {
-            double angle = getRandom().nextDouble() * Math.PI * 2, dist = 4 + getRandom().nextInt(8);
-            BlockPos top = BlockPos.containing(target.getX() + Math.cos(angle) * dist, target.getY() + 3, target.getZ() + Math.sin(angle) * dist);
+            double angle = getRandom().nextDouble() * Math.PI * 2, dist = door == null ? 4 + getRandom().nextInt(8) : 2 + getRandom().nextInt(4);
+            BlockPos top = BlockPos.containing(center.x + Math.cos(angle) * dist, center.y + 3, center.z + Math.sin(angle) * dist);
             for (int dy = 0; dy < 10; dy++) {
                 BlockPos pos = top.below(dy), under = pos.below();
                 if (!level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)) continue;
@@ -480,8 +624,22 @@ public class BetsyEntity extends Monster {
             // Изредка тихо скребётся, чтобы игрок не был уверен, что он ушёл
             if (getRandom().nextInt(500) == 0) playSound(ModSounds.STEP.get(), 0.35F, 0.6F);
             if (getRandom().nextInt(700) == 0) playSound(ModSounds.BREATH.get(), 0.4F, 0.75F);
+            if (ambushTicks % 900 == 450 && level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) Traces.scratchAt(level, blockPosition().above(), getRandom());
         } else if (ambushTicks % 10 == 0) {
             getNavigation().moveTo(hideout.getX() + 0.5D, hideout.getY(), hideout.getZ() + 0.5D, 0.78D);
+        }
+        if (ambushTicks % 10 == 0) {
+            ItemEntity toy = lure(level, target);
+            if (toy != null && canWalkTo(toy.blockPosition())) {
+                pounce(target);
+                return;
+            }
+        }
+        if (patient) {
+            // У знакомой двери ждёт, пока игрок не подойдёт сам, но не вечно
+            boolean close = distanceTo(target) < 5.5F && hasLineOfSight(target);
+            if (!close && ambushTicks < 2400) return;
+            patient = false;
         }
         if (ambushTicks < 60 || ambushTicks % 20 != 0 || inSun(level, target.blockPosition().above())) return;
         if (canFlyTo(level, target)) {
@@ -538,7 +696,7 @@ public class BetsyEntity extends Monster {
         Vec3 to = target.position().subtract(position()).multiply(1, 0, 1).normalize();
         setDeltaMovement(to.x * 0.95D, 0.42D, to.z * 0.95D);
         hasImpulse = true;
-        leapCooldown = 140;
+        leapCooldown = isSecondForm() ? 90 : 140;
         playSound(ModSounds.FLAP.get(), 2.0F, 1.0F);
     }
 
@@ -552,7 +710,16 @@ public class BetsyEntity extends Monster {
         if (isFlying()) setDeltaMovement(getDeltaMovement().scale(0.5D));
         faceTarget(target);
         if (maskTicks == 0) playSound(ModSounds.TICKING.get(), 1.0F, 0.6F);
-        if (++maskTicks >= MASK_TICKS) vanish(level);
+        // Чем чаще спасала маска, тем дольше она присматривается. После трёх раз замечает и движение
+        int known = knows(target, Memory.MASK);
+        double moved = lastTargetPos == null ? 0.0D : target.position().distanceTo(lastTargetPos);
+        lastTargetPos = target.position();
+        if (known < 3 || moved < 0.03D) maskTicks++;
+        else maskTicks = Math.max(1, maskTicks - 2);
+        if (maskTicks >= MASK_TICKS + 25 * known) {
+            learn(target, Memory.MASK);
+            vanish(level);
+        }
         return true;
     }
 
@@ -562,7 +729,9 @@ public class BetsyEntity extends Monster {
 
     private void strike(ServerLevel level, Player target, float fixedDamage) {
         hitCooldown = 50;
-        if (target instanceof ServerPlayer sp) Platform.sendScare(sp, getRandom().nextInt(4) + (isSecondForm() ? 4 : 0));
+        // Лицо на весь экран при первом ударе, дальше только изредка
+        if (target instanceof ServerPlayer sp && (!scared || getRandom().nextInt(4) == 0)) Platform.sendScare(sp, getRandom().nextInt(4) + (isSecondForm() ? 4 : 0));
+        scared = true;
         if (fixedDamage > 0) target.hurt(damageSources().mobAttack(this), fixedDamage);
         else doHurtTarget(target);
         target.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100));
@@ -605,6 +774,7 @@ public class BetsyEntity extends Monster {
             vanish(level);
             return false;
         }
+        if (stage == BEDSIDE && !level().isClientSide && source.getEntity() != null) startHunt();
         if (isHanging() && !level().isClientSide) drop(source.getEntity() instanceof Player p ? p : null);
         if (isHiding() && source.getEntity() instanceof Player p && !level().isClientSide) pounce(p);
         return super.hurt(source, amount * 0.5F);
@@ -617,7 +787,7 @@ public class BetsyEntity extends Monster {
 
     @Override
     protected void playStepSound(BlockPos pos, BlockState state) {
-        playSound(ModSounds.STEP.get(), 0.7F, 0.85F + getRandom().nextFloat() * 0.3F);
+        playSound(ModSounds.STEP.get(), isSecondForm() ? 0.8F : 0.25F, 0.85F + getRandom().nextFloat() * 0.3F);
     }
 
     @Override

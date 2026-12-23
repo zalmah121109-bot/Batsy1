@@ -16,11 +16,15 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** Режиссёр страха: для каждого игрока решает, когда и что произойдёт. */
@@ -34,7 +38,7 @@ public final class Director {
 
     private Director() {}
 
-    private static CompoundTag data(ServerPlayer p) {
+    static CompoundTag data(ServerPlayer p) {
         CompoundTag root = p.getPersistentData();
         if (!root.contains(Player.PERSISTED_NBT_TAG)) root.put(Player.PERSISTED_NBT_TAG, new CompoundTag());
         return root.getCompound(Player.PERSISTED_NBT_TAG); // сохраняется и после смерти
@@ -52,6 +56,7 @@ public final class Director {
 
     /** Вызывается каждый тик игрока на сервере. */
     public static void tick(ServerPlayer p) {
+        if (p.isSleeping() && p.getSleepTimer() == 60) troubleSleep(p);
         if (p.tickCount % 20 != 0 || !p.isAlive()) return;
 
         ItemStack head = p.getItemBySlot(EquipmentSlot.HEAD);
@@ -68,7 +73,9 @@ public final class Director {
 
         RandomSource r = p.getRandom();
         if (r.nextInt(stage == 1 ? 90 : 60) == 0) mimic(p, r);
-        if (stage >= 2 && r.nextInt(stage == 2 ? 900 : 600) == 0) Platform.sendScare(p, r.nextInt(stage == 3 ? 8 : 4));
+        // Следы появляются и тогда, когда её самой нет рядом
+        if (r.nextInt(stage == 1 ? 420 : 260) == 0) Traces.leave(p);
+        if (stage >= 2 && r.nextInt(stage == 2 ? 2400 : 1800) == 0) Platform.sendScare(p, r.nextInt(stage == 3 ? 8 : 4));
 
         UUID active = ACTIVE.get(p.getUUID());
         if (active != null) {
@@ -79,12 +86,69 @@ public final class Director {
         if (cd <= 0) {
             // На поздних стадиях он иногда снова просто следит
             int act = stage > 1 && r.nextInt(3) == 0 ? stage - 1 : stage;
-            boolean came = level.isNight() && r.nextInt(2) == 0 && spawnInTree(p) || act > 1 && r.nextInt(5) < 2 && spawnHanging(p) || spawn(p, act);
+            boolean came = stage > 1 && Memory.knowsShelter(p) && r.nextInt(2) == 0 && spawnAtDoor(p) || level.isNight() && r.nextInt(2) == 0 && spawnInTree(p) || act > 1 && r.nextInt(5) < 2 && spawnHanging(p) || spawn(p, act);
             // Низкий гул: он где-то рядом
-            if (came) whisper(p, ModSounds.DRONE.get(), p.position(), 0.5F, 0.85F);
+            if (came && !(level.getEntity(ACTIVE.get(p.getUUID())) instanceof BetsyEntity b && b.isHiding())) whisper(p, ModSounds.DRONE.get(), p.position(), 0.5F, 0.85F);
             cd = came ? 90 + r.nextInt(150) : 5;
         }
         COOLDOWN.put(p.getUUID(), cd);
+    }
+
+    private static final String BED = "betsy_bed_day";
+
+    /** Изредка сон прерывается: она стоит у кровати. Не чаще раза в четыре игровых дня. */
+    private static void troubleSleep(ServerPlayer p) {
+        int stage = stage(p);
+        if (stage < 2 || p.serverLevel().getDifficulty() == Difficulty.PEACEFUL) return;
+        long day = p.serverLevel().getDayTime() / 24000L;
+        CompoundTag d = data(p);
+        if (d.contains(BED) && day - d.getLong(BED) < 4) return;
+        if (p.getRandom().nextInt(stage == 2 ? 7 : 4) == 0 && bedside(p)) d.putLong(BED, day);
+    }
+
+    /** Будит игрока и ставит её рядом. Нужны три свободных блока в высоту. */
+    public static boolean bedside(ServerPlayer p) {
+        ServerLevel level = p.serverLevel();
+        BlockPos bed = p.blockPosition(), spot = null;
+        for (BlockPos pos : BlockPos.betweenClosed(bed.offset(-3, -1, -3), bed.offset(3, 1, 3))) {
+            double dist = Math.sqrt(pos.distSqr(bed));
+            if (dist < 1.9D || dist > 3.7D || BetsyEntity.inSun(level, pos.above(2))) continue;
+            if (!level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) continue;
+            if (!free(level, pos) || !free(level, pos.above()) || !free(level, pos.above(2))) continue;
+            if (spot == null || p.getRandom().nextInt(3) == 0) spot = pos.immutable();
+        }
+        if (spot == null) return false;
+        if (p.isSleeping()) p.stopSleepInBed(true, true);
+        BetsyEntity e = Platform.entityType().create(level);
+        if (e == null) return false;
+        e.moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, 0.0F, 0.0F);
+        e.setup(p, BetsyEntity.BEDSIDE);
+        if (!level.addFreshEntity(e)) return false;
+        ACTIVE.put(p.getUUID(), e.getUUID());
+        p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60));
+        return true;
+    }
+
+    /** Ждёт у двери места, где игрок прятался уже не раз. */
+    public static boolean spawnAtDoor(ServerPlayer p) {
+        ServerLevel level = p.serverLevel();
+        BlockPos door = Traces.nearestDoor(p, 7);
+        if (door == null) return false;
+        RandomSource r = p.getRandom();
+        for (int i = 0; i < 60; i++) {
+            BlockPos pos = door.offset(r.nextInt(9) - 4, r.nextInt(3) - 1, r.nextInt(9) - 4);
+            if (pos.distSqr(door) < 2.5D || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) continue;
+            if (!free(level, pos) || !free(level, pos.above()) || !free(level, pos.above(2)) || BetsyEntity.inSun(level, pos.above(2))) continue;
+            if (level.clip(new ClipContext(p.getEyePosition(), Vec3.atBottomCenterOf(pos).add(0, 1.5D, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() == HitResult.Type.MISS) continue;
+            BetsyEntity e = Platform.entityType().create(level);
+            if (e == null) return false;
+            e.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+            e.lurk(p, pos);
+            if (!level.addFreshEntity(e)) return false;
+            ACTIVE.put(p.getUUID(), e.getUUID());
+            return true;
+        }
+        return false;
     }
 
     /** Звуки за спиной, которые слышит только сам игрок. */

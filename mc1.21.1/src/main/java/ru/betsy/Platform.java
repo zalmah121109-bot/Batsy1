@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Всё, что отличается между версиями игры. */
@@ -13,6 +14,14 @@ public final class Platform {
 
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(BetsyMod.ID, path);
+    }
+
+    public static Block scratches() {
+        return BetsyMod.SCRATCHES.get();
+    }
+
+    public static Block tracks() {
+        return BetsyMod.TRACKS.get();
     }
 
     public static EntityType<BetsyEntity> entityType() {

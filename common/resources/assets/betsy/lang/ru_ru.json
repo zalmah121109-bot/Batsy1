@@ -14,5 +14,10 @@
   "subtitles.betsy.heart": "Стучит сердце",
   "subtitles.betsy.breath": "Кто-то хрипло дышит",
   "subtitles.betsy.drone": "Давящий гул",
-  "subtitles.betsy.morph": "Хрустят суставы"
+  "subtitles.betsy.morph": "Хрустят суставы",
+  "item.betsy.wind_up_toy": "Заводная игрушка",
+  "block.betsy.scratches": "Царапины",
+  "block.betsy.muddy_tracks": "Грязные следы",
+  "commands.betsy.memory": "Она помнит: маска %s, тишина %s, игрушка %s, высота %s, укрытие %s (из 5)",
+  "commands.betsy.forget": "Она всё забыла"
 }

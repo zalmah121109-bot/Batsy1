@@ -55,6 +55,7 @@ public class SelfTest {
 
     static void reset() {
         all().forEach(BetsyEntity::discard);
+        if (p.isSleeping()) p.stopSleepInBed(true, true);
         for (BlockPos b : DIRTY) w.setBlock(b, Blocks.AIR.defaultBlockState(), 2);
         DIRTY.clear();
         w.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(60)).forEach(ItemEntity::discard);
@@ -82,6 +83,7 @@ public class SelfTest {
         BlockState stone = Blocks.STONE.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
         steps.add(new Step("data", 5, () -> {
             need(w.getServer().getRecipeManager().byKey(Platform.id("keeper_mask")).isPresent(), "recipe missing");
+            need(w.getServer().getRecipeManager().byKey(Platform.id("wind_up_toy")).isPresent(), "toy recipe missing");
         }, n -> "ok"));
         steps.add(photo("stand", e -> {})); steps.add(photo("angry", e -> e.setAggressive(true)));
         steps.add(photo("hide", e -> e.setShiftKeyDown(true))); steps.add(photo("hang", e -> e.setNoGravity(true)));
@@ -96,8 +98,68 @@ public class SelfTest {
             if (n == 39 && !e.isSecondForm()) return "FAIL did not change";
             return hits > 0 ? "ok changed, then hit at " + n : null;
         }));
+        // ---- 1.5.0
+        steps.add(new Step("mask-learned", 900, () -> { for (int i = 0; i < 4; i++) Memory.learn(p, Memory.MASK); p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(BetsyMod.MASK.get())); put(0, 5); }, n -> {
+            if (hits > 0) return "FAIL hit through mask"; if (one() == null) return (n > 120 ? "ok" : "FAIL too fast,") + " left at " + n + " memory=" + Memory.get(p, Memory.MASK); return null;
+        }));
+        steps.add(new Step("memory", 5, () -> {
+            Memory.learnShelter(p); need(!Memory.knowsShelter(p), "knows too early"); Memory.learnShelter(p); need(Memory.knowsShelter(p), "does not know shelter");
+            for (int i = 0; i < 9; i++) Memory.learn(p, Memory.QUIET); need(Memory.get(p, Memory.QUIET) == 5, "cap"); Memory.forget(p); need(Memory.get(p, Memory.QUIET) == 0 && !Memory.knowsShelter(p), "forget");
+        }, n -> "ok"));
+        steps.add(new Step("lure", 700, () -> { p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(BetsyMod.TOY.get())); put(0, 16); }, n -> {
+            BetsyEntity e = one(); if (e == null) return "FAIL gone at " + n; toys();
+            if (n == 25) { tp(0, 0, 0, 60, 0); p.setYHeadRot(60); p.getMainHandItem().use(w, p, net.minecraft.world.InteractionHand.MAIN_HAND); need(toys() == 1, "toy not thrown"); need(p.getMainHandItem().isEmpty(), "toy still in hand"); }
+            if (n > 40 && n % 4 == 0) look(toyPos()); if (n == 34 || n == 58 || n == 66) SHOTS.add("lure-" + n);
+            if (n > 30 && toys() == 0 && extra.isEmpty()) { if (hits > 0) return "FAIL hit before the toy broke"; extra = "toy broken at " + n + " learned=" + Memory.get(p, Memory.LURE); }
+            return hits > 0 ? (extra.isEmpty() ? "FAIL ignored the toy, hit at " + n : "ok " + extra + ", then hit at " + n) : null;
+        }));
+        steps.add(new Step("lure-ends", 420, () -> { net.minecraft.world.entity.item.ItemEntity i = new net.minecraft.world.entity.item.ItemEntity(w, ox + 3, gy + 1, oz, new ItemStack(BetsyMod.TOY.get())); ToyItem.wind(i); w.addFreshEntity(i); }, n -> {
+            if (n == 200) need(ToyItem.nearest(w, p, 20) != null, "stopped early");
+            if (n < 330) return null; for (ItemEntity i : w.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(20))) return ToyItem.nearest(w, p, 20) == null && i.getItem().getDamageValue() == 1 && !i.hasPickUpDelay() ? "ok can be picked up, wear=1" : "FAIL state"; return "FAIL lost";
+        }));
+        steps.add(new Step("traces", 200, () -> { p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); p.setYHeadRot(0);
+            fill(-5, 0, -5, 5, 2, -5, stone); set(-3, 0, -4, Blocks.CHEST.defaultBlockState()); set(3, 0, -4, Blocks.TORCH.defaultBlockState());
+            BlockState d = Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.NORTH);
+            set(0, 0, -5, d); set(0, 1, -5, d.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        }, n -> {
+            if (n <= 60 && n % 2 == 0) Traces.leave(p);
+            if (n == 62) for (int x = -12; x <= 12; x++) for (int y = 0; y < 4; y++) for (int z = -12; z <= 12; z++) { BlockPos b = new BlockPos((int) Math.floor(ox) + x, gy + y, (int) Math.floor(oz) + z); if (w.getBlockState(b).getBlock() instanceof TraceBlock) DIRTY.add(b);
+                if (w.getBlockState(b).is(Platform.scratches())) sc++; if (w.getBlockState(b).is(Platform.tracks())) tr++; }
+            if (n == 64) tp(0, 0, 1, 180, 22); if (n == 90) SHOTS.add("traces");
+            if (n < 100) return null; boolean open = w.getBlockState(BlockPos.containing(ox, gy, oz - 5)).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), torch = w.getBlockState(BlockPos.containing(ox + 3, gy, oz - 4)).isAir();
+            String s = "scratches=" + sc + " tracks=" + tr + " door open=" + open + " torch out=" + torch; return (sc > 0 && tr > 2 && open && torch ? "ok " : "FAIL ") + s;
+        }));
+        steps.add(new Step("bedside", 400, () -> {
+            BlockState b = Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.NORTH); p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); 
+            set(0, 0, 2, b); set(0, 0, 1, b.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD));
+            BlockPos head = BlockPos.containing(ox, gy, oz + 1); w.setDayTime(14000); String err = p.startSleepInBed(head).left().map(Object::toString).orElse(""); need(p.isSleeping(), "cannot sleep " + err);
+        }, n -> {
+            if (n == 70) { need(Director.bedside(p), "no place at bed"); need(!p.isSleeping(), "still asleep"); }
+            if (n < 71) return null; BetsyEntity e = one();
+            if (e == null) return hits == 0 && n > 100 ? "ok stood " + extra + ", vanished at " + n : "FAIL gone at " + n + " hits=" + hits;
+            if (n == 72) extra = String.format("%.1f away", e.distanceTo(p));
+            if (n > 95) look(e.getEyePosition()); if (n == 118) SHOTS.add("bedside"); return null;
+        }));
+        steps.add(new Step("door-lurk", 900, () -> {
+            fill(-3, 0, -3, 3, 3, 3, stone); fill(-2, 0, -2, 2, 2, 2, air); BlockState d = Blocks.IRON_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.SOUTH);
+            set(0, 0, 3, d); set(0, 1, 3, d.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+            Memory.learnShelter(p); Memory.learnShelter(p); need(Director.spawnAtDoor(p), "spawn=false");
+        }, n -> {
+            BetsyEntity e = one(); if (e == null) return "FAIL vanished at " + n;
+            if (n < 200) return hits > 0 ? "FAIL hit through the door" : !e.isHiding() ? "FAIL left the ambush at " + n : null;
+            if (n == 200) { extra = String.format("waited %.1f from the door", Math.sqrt(e.distanceToSqr(ox, gy, oz + 3))); set(0, 0, 3, air); set(0, 1, 3, air); }
+            if (n == 215) p.teleportTo(w, (e.getX() + ox) / 2, gy, Math.max(oz + 4, (e.getZ() + oz) / 2 + 1), 0, 0);
+            return hits > 0 ? "ok " + extra + ", attacked at " + n : null;
+        }));
+        steps.add(new Step("swim", 900, () -> { p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); fill(-6, 0, -6, 6, 7, 26, stone); fill(-5, 1, -5, 5, 7, 25, Blocks.WATER.defaultBlockState()); tp(0, 6, 20, 180, 0);
+            BetsyEntity e = Platform.entityType().create(w); e.moveTo(ox, gy + 3, oz - 3, 0, 0); e.setup(p, 3); w.addFreshEntity(e); }, n -> {
+            BetsyEntity e = one(); if (e == null) return "FAIL gone at " + n; p.setAirSupply(300);
+            if (hits == 0 && p.getY() < gy + 5) p.teleportTo(w, ox, gy + 6, oz + 20, 180, 20);
+            if (n == 45) last = e.position(); if (n == 65 && last != null) extra = String.format("%.1f blocks/s", e.position().distanceTo(last)); if (n == 70) { look(e.getEyePosition()); } if (n == 76) SHOTS.add("swim");
+            return hits > 0 ? "ok " + extra + " hit at " + n + " damage=" + lastDmg : null;
+        }));
         steps.add(new Step("commands", 5, () -> {
-            for (String c : List.of("betsy stage 2", "betsy scare", "betsy spawn 1", "betsy stage 0")) w.getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4), c);
+            for (String c : List.of("betsy stage 2", "betsy scare", "betsy spawn 1", "betsy memory", "betsy forget", "betsy stage 0")) w.getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4), c);
             need(!all().isEmpty(), "spawn command made nothing");
         }, n -> "ok"));
         steps.add(new Step("watch", 260, () -> need(Director.spawn(p, 1), "spawn=false"), n -> {
@@ -198,6 +260,9 @@ public class SelfTest {
         }));
         steps.add(new Step("director", 900, () -> Director.setStage(p, 3), n -> all().isEmpty() ? null : "ok spawned by itself at " + n));
     }
+    static int sc, tr;
+    static Vec3 toyPos() { ItemEntity i = ToyItem.nearest(w, p, 40); return i == null ? p.getEyePosition().add(0, 0, 1) : i.position(); }
+    static int toys() { return ToyItem.nearest(w, p, 40) == null ? 0 : 1; }
     static int hideAt; static Vec3 last; static final List<Double> SP = new ArrayList<>();
     static void put(int x, int z) { BetsyEntity e = Platform.entityType().create(w); e.moveTo(ox + x, gy, oz + z, 180, 0); e.setup(p, 3); w.addFreshEntity(e); }
 
@@ -222,7 +287,7 @@ public class SelfTest {
             if (r != null) finish(st, r);
         } catch (Throwable e) { if (idx >= 0 && steps != null) finish(steps.get(idx), "FAIL " + e); else { log("FATAL " + e); done = true; } if (!(e instanceof IllegalStateException)) e.printStackTrace(); }
     }
-    static void begin() { t = 0; hideAt = 0; hits = 0; Step st = steps.get(idx); if (!st.name.equals("director")) Director.setStage(p, 0); st.start.run(); }
+    static void begin() { t = 0; sc = tr = 0; Memory.forget(p); p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY); hideAt = 0; hits = 0; Step st = steps.get(idx); if (!st.name.equals("director")) Director.setStage(p, 0); st.start.run(); }
     static void finish(Step st, String r) {
         log(String.format("%-14s %s", st.name, r)); reset();
         if (++idx >= steps.size()) { log("ALL DONE"); done = true; } else t = -30;

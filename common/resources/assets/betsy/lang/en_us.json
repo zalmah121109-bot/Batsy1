@@ -14,5 +14,10 @@
   "subtitles.betsy.heart": "Heart pounds",
   "subtitles.betsy.breath": "Something wheezes",
   "subtitles.betsy.drone": "Oppressive drone",
-  "subtitles.betsy.morph": "Joints crack"
+  "subtitles.betsy.morph": "Joints crack",
+  "item.betsy.wind_up_toy": "Wind-Up Toy",
+  "block.betsy.scratches": "Scratches",
+  "block.betsy.muddy_tracks": "Muddy Tracks",
+  "commands.betsy.memory": "She remembers: mask %s, silence %s, toy %s, height %s, shelter %s (out of 5)",
+  "commands.betsy.forget": "She has forgotten everything"
 }
