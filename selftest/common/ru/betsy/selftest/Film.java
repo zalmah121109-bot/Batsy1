@@ -101,44 +101,17 @@ public class Film {
         for (int i = 0; i < 260; i++) { int x = r.nextInt(70) - 35, z = r.nextInt(100) - 60; if (Math.abs(x) > 7) set(x, 0, z, Blocks.FERN.defaultBlockState()); }
         DIRTY.clear();
         List<Step> l = new ArrayList<>();
-        l.add(sc("watch", 25, 260, 25, () -> { add(mk(3, 0, 19, 1)); aim = at(-14, 2, -3); rate = 3; }, n -> { if (n == 50) { aim = null; fov = 32; } return n > 55 && one() == null; }));
-        l.add(sc("tree", 25, 260, 25, () -> {
-            for (int x = -7; x <= 7; x++) for (int z = 9; z <= 23; z++) for (int y = 9; y <= 13; y++) if (Math.hypot(x, z - 16) + (y - 9) * 1.1 < 7.5) set(x, y, z, leaf);
-            fill(0, 0, 16, 1, 11, 17, log); BetsyEntity e = mk(-3, 6, 14, 0); e.hang(p, 1); add(e); aim = at(14, 3, 14); rate = 3;
-        }, n -> { if (n == 45) { aim = null; fov = 38; } if (n == 95) { fwd = true; fov = 55; } if (one() == null) { fwd = false; return true; } return false; }));
-        l.add(sc("stalk", 20, 420, 22, () -> { add(mk(0, 0, 24, 2)); cam = at(1.8, 2.1, -4.2); aim = at(-.4, 1.2, 8); fov = 55; tp(0, 0, 0, 180, 0); }, n -> {
-            int m = n % 62; if (m == 40) tp(0, 0, 0, 0, 0); if (m == 0) tp(0, 0, 0, 180, 0); return hits > 0; }));
-        l.add(sc("scare", 20, 130, 5, () -> aim = at(6, 1.7, 14), n -> { if (n == 45) Platform.sendScare(p, 2); if (n == 92) Platform.sendScare(p, 5); return false; }));
-        l.add(sc("chase", 5, 420, 26, () -> { for (int z = -90; z <= -8; z++) fill(-5, 0, z, 5, step(z) - 1, z, stone); put(0, 21); fov = 40; }, n -> {
-            if (n == 40) { fov = 75; aim = at(0, 6, -400); rate = 9; } if (n == 46) { track = true; fwd = sprint = true; } return hits > 0; }));
-        l.add(sc("fly", 15, 420, 18, () -> { fill(0, 0, 0, 0, 9, 0, stone); tp(0, 10, 0, 0, 0); put(0, 15); cam = at(13, 7, 1); fov = 75; rate = 4; }, n -> hits > 0));
-        l.add(sc("swim", 12, 420, 18, () -> { fill(-6, 0, -6, 6, 8, 26, stone); fill(-5, 1, -5, 5, 8, 25, Blocks.WATER.defaultBlockState()); fill(6, 1, -5, 6, 8, 25, glass); fill(-6, 0, -5, -6, 8, 25, Blocks.SEA_LANTERN.defaultBlockState()); fill(-5, 0, -5, 5, 0, 25, Blocks.SEA_LANTERN.defaultBlockState()); fill(-1, 5, 18, 1, 5, 21, glass);
-            tp(0, 6, 20, 180, 0); add(mk(0, 3, -3, 3)); cam = at(4.2, 5.2, 23.5); fov = 75; }, n -> { p.setAirSupply(300); return hits > 0; }));
-        l.add(sc("ambush", 12, 600, 18, () -> { fill(-2, 0, -2, 2, 3, 2, plank); fill(-1, 0, -1, 1, 2, 1, air); put(0, 17); cam = at(9, 7, -7); fov = 70; hideAt = 0; }, n -> {
-            BetsyEntity e = one(); if (e == null) return true;
-            if (e.isHiding() && hideAt == 0) hideAt = n;
-            if (hideAt > 0 && n == hideAt + 14) { Vec3 d = e.position().subtract(at(0, 0, 0)).multiply(1, 0, 1).normalize(); cam = e.position().add(d.scale(5)).add(-d.z * 2.5, 2.4, d.x * 2.5); }
-            if (hideAt > 0 && n == hideAt + 85) { fill(-2, 0, 0, -2, 2, 0, air); fill(2, 0, 0, 2, 2, 0, air); fill(0, 0, -2, 0, 2, -2, air); fill(0, 0, 2, 0, 2, 2, air); w.playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.WOOD_BREAK, net.minecraft.sounds.SoundSource.BLOCKS, 1, 1); }
-            if (hideAt > 0 && n > hideAt + 90 && n % 6 == 0) tp(0, 0, n % 12 == 0 ? .3 : -.3, 0, 0);
-            return hits > 0; }));
-        l.add(sc("toy", 5, 420, 40, () -> { p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(BetsyMod.TOY.get())); put(0, 18); fov = 60; }, n -> {
-            if (n == 24) { aim = at(-9, 3, 9); rate = 8; } if (n == 42) { p.getMainHandItem().use(w, p, InteractionHand.MAIN_HAND); p.swing(InteractionHand.MAIN_HAND, true); } if (n == 52) { aim = null; rate = 5; } return n > 60 && toys() == 0; }));
-        l.add(sc("mask", 5, 500, 25, () -> { p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(BetsyMod.MASK.get())); put(0, 14); fov = 60; }, n -> one() == null));
-        l.add(sc("sun", 24, 300, 25, () -> { w.setDayTime(6000); aim = at(0, 1.6, 11); fov = 50; }, n -> { if (n == 30) { put(0, 11); aim = null; } return n > 35 && one() == null; }));
-        l.add(sc("cave", 25, 420, 20, () -> { fill(-9, 7, -4, 9, 7, 24, stone); fill(-9, 0, 24, 9, 6, 24, stone); fill(-9, 0, -4, -9, 6, 24, stone); fill(9, 0, -4, 9, 6, 24, stone); for (int z : new int[]{8, 15}) for (int x : new int[]{-5, 5}) set(x, 0, z, Blocks.TORCH.defaultBlockState());
-            BetsyEntity e = mk(0, 4, 13, 0); e.hang(p, 3); add(e); aim = at(-5, 1.5, 9); rate = 3; }, n -> { if (n == 45) { aim = null; fov = 45; } if (n == 80) { fwd = true; fov = 65; } BetsyEntity e = one(); if (e != null && !e.isHanging()) fwd = false; return hits > 0; }));
-        l.add(sc("door", 12, 400, 18, () -> { fill(-3, 0, -3, 3, 3, 3, plank); fill(-2, 0, -2, 2, 2, 2, air); door(0, 3, Blocks.IRON_DOOR, Direction.SOUTH);
-            BetsyEntity e = mk(2.6, 0, 5, 0); e.lurk(p, BlockPos.containing(at(2.6, 0, 5))); add(e); cam = at(-2.8, 2.3, 9); aim = at(1.4, 1, 4.4); fov = 65; tp(0, 0, 1.4, 0, 0); }, n -> {
-            if (n == 75) { for (int y = 0; y < 2; y++) { BlockPos b = BlockPos.containing(at(0, y, 3)); w.setBlock(b, w.getBlockState(b).setValue(DoorBlock.OPEN, true), 3); } w.playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.IRON_DOOR_OPEN, net.minecraft.sounds.SoundSource.BLOCKS, 1, 1); }
-            if (n > 82 && n <= 96) tp(0, 0, 1.4 + (n - 82) * .2, 0, 0); return hits > 0; }));
-        l.add(sc("bed", 73, 330, 25, () -> { fill(-5, 0, -4, 5, 4, 5, plank); fill(-4, 0, -3, 4, 3, 4, air); set(-4, 0, 4, Blocks.TORCH.defaultBlockState()); set(4, 0, 4, Blocks.TORCH.defaultBlockState());
-            BlockState b = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH); set(0, 0, 2, b); set(0, 0, 1, b.setValue(BedBlock.PART, BedPart.HEAD)); w.setDayTime(14000);
-            p.startSleepInBed(BlockPos.containing(at(0, 0, 1))); need(p.isSleeping(), "cannot sleep"); aim = at(0, 3, -4); }, n -> {
-            if (n == 70) need(Director.bedside(p), "no place at bed"); if (n == 95) { aim = null; rate = 4; } return n > 75 && one() == null; }));
-        l.add(sc("traces", 64, 190, 0, () -> { fill(-5, 0, -5, 5, 3, -5, plank); set(-3, 0, -4, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH)); set(3, 0, -4, Blocks.TORCH.defaultBlockState()); door(0, -5, Blocks.OAK_DOOR, Direction.NORTH); aim = at(0, 1.6, 10); }, n -> {
-            if (n <= 58 && n % 2 == 0) Traces.leave(p);
-            if (n == 60) { for (int x = -12; x <= 12; x++) for (int y = 0; y < 4; y++) for (int z = -12; z <= 12; z++) { BlockPos b = BlockPos.containing(at(x, y, z)); if (w.getBlockState(b).getBlock() instanceof TraceBlock) DIRTY.add(b); } tp(0, 0, 1.5, 180, 0); aim = at(-4, 1, -4); rate = 20; }
-            if (n > 66) { rate = 2; aim = at(-4 + Math.min(8, (n - 66) * .08), .9, -4); } return false; }));
+        l.add(sc("eye", 12, 200, 0, () -> { BetsyEntity e = mk(0, 0, 4, 0); e.setNoAi(true); add(e); cam = at(-.5, 2.55, 2.35); aim = at(.05, 2.5, 4); fov = 50; tp(-6, 0, 0, 0, 0); }, n -> { if (n % 2 == 0) { double a = Math.sin(n * .045) * 7; tp(a, 0, -1, 0, 0); } if (n == 120) one().setAggressive(true); return false; }));
+        l.add(sc("eye2", 12, 130, 0, () -> { BetsyEntity e = mk(0, 0, 4, 0); e.setNoAi(true); e.setLeftHanded(true); add(e); cam = at(-.7, 2.9, 2.1); aim = at(0, 2.8, 4); fov = 50; tp(-6, 0, 0, 0, 0); }, n -> { if (n % 2 == 0) { double a = Math.sin(n * .05) * 7; tp(a, 0, -1, 0, 0); } return false; }));
+        l.add(sc("peek", 5, 300, 15, () -> { fill(2, 0, 9, 5, 4, 11, plank); fill(-9, 0, 12, -4, 4, 13, plank); aim = at(0, 1.6, 10); fov = 50; for (int k = 0; k < 30 && all().isEmpty(); k++) Director.spawnPeek(p); need(!all().isEmpty(), "no peek"); }, n -> { BetsyEntity e = one(); if (e != null && e.peeking() != 0) sc++; if (sc == 1) { aim = e.position().add(-1.5, 1.9, 0); fov = 30; } if (sc == 45) aim = null; return e == null || n > 200; }));
+        l.add(sc("owl", 5, 260, 0, () -> { add(mk(0, 0, 7, 2)); fov = 42; }, n -> { if (one() != null) one().setDeltaMovement(0, 0, 0); return n > 190 || one() == null; }));
+        l.add(sc("ceiling", 10, 420, 18, () -> { fill(-9, 6, -6, 9, 6, 26, stone); fill(-9, 0, -6, -9, 5, 26, stone); for (int z = -4; z < 26; z += 6) set(-8, 0, z, Blocks.LANTERN.defaultBlockState()); BlockPos s = BlockPos.containing(at(1, 5, 13)), g = BlockPos.containing(at(0, 5, 0));
+            BetsyEntity e = mk(1, 5, 13, 0); e.crawl(p, Crawl.path(w, new Crawl.Spot(s, Direction.UP), g, q -> q.face() == Direction.UP && q.pos().equals(g), true, 40), g); add(e); tp(0, 0, 0, 180, 0); cam = at(5.5, 2, 11); fov = 65; }, n -> { BetsyEntity e = one(); if (e != null) cam = at(5.0, 2.2, Math.max(2, e.getZ() - oz - 1)); return hits > 0; }));
+        l.add(sc("wall", -5, 900, 20, () -> { fill(-2, 0, -2, 2, 9, 2, stone); fill(-3, 9, -3, 3, 9, 3, stone); tp(0, 10, 1, 0, 0); put(0, 13); cam = at(8, 5, 10); fov = 65; sc = 0; }, n -> { BetsyEntity e = one(); if (e != null && e.isFlying()) { e.discard(); put(0, 7); } if (e != null && e.isClimbing() && sc++ == 0) cut("wall"); return hits > 0; }));
+        l.add(sc("swoop", 40, 400, 18, () -> { put(0, 34); fov = 38; }, n -> { if (n % 4 == 0) tp(0, 0, (n % 8) * .03, 0, 0); if (n == 75) fov = 60; return hits > 0; }));
+        l.add(sc("hover", 12, 110, 0, () -> { BetsyEntity e = mk(0, 1.5, 6, 0); e.setNoAi(true); e.setNoGravity(true); e.setAggressive(true); add(e); cam = at(-2.4, 2.4, 2.5); aim = at(0, 2.8, 6); fov = 70; }, n -> false));
+        l.add(sc("death", 5, 150, 0, () -> { BetsyEntity e = mk(0, 0, 6, 2); add(e); cam = at(-2.6, 2, 2.2); aim = at(0, 1.2, 6); fov = 60; }, n -> { if (n == 22 && one() != null) one().hurt(w.damageSources().genericKill(), 4000); return false; }));
+        l.add(sc("death2", 5, 150, 0, () -> { BetsyEntity e = mk(0, 0, 6, 2); e.setLeftHanded(true); add(e); cam = at(2.6, 2, 2.2); aim = at(0, 1.2, 6); fov = 60; }, n -> { if (n == 22 && one() != null) one().hurt(w.damageSources().genericKill(), 4000); return false; }));
         return l;
     }
 }

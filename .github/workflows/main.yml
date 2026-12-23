@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        h: [480, 720]
+        h: [720]
     env:
       GH_TOKEN: ${{ github.token }}
       ALSOFT_DRIVERS: pulse

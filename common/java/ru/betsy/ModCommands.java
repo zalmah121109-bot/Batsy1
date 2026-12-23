@@ -34,6 +34,16 @@ public final class ModCommands {
                     c.getSource().sendFailure(Component.translatable("commands.betsy.no_place"));
                     return 0;
                 }))
+                .then(Commands.literal("peek").executes(c -> {
+                    if (Director.spawnPeek(c.getSource().getPlayerOrException())) return 1;
+                    c.getSource().sendFailure(Component.translatable("commands.betsy.no_place"));
+                    return 0;
+                }))
+                .then(Commands.literal("ceiling").executes(c -> {
+                    if (Director.spawnOnCeiling(c.getSource().getPlayerOrException())) return 1;
+                    c.getSource().sendFailure(Component.translatable("commands.betsy.no_place"));
+                    return 0;
+                }))
                 .then(Commands.literal("bed").executes(c -> {
                     if (Director.bedside(c.getSource().getPlayerOrException())) return 1;
                     c.getSource().sendFailure(Component.translatable("commands.betsy.no_place"));

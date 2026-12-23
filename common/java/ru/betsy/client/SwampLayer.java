@@ -65,6 +65,8 @@ public final class SwampLayer {
                 .texOffs(52, 62).addBox(-2.5F, -0.2F, -3.9F, 5.0F, 2.0F, 4.0F)
                 .texOffs(38, 74).addBox(-3.0F, -7.0F, -4.06F, 3.0F, 3.0F, 0.0F),
                 PartPose.offsetAndRotation(0.0F, -24.0F, -3.0F, -0.28F, 0.0F, 0.0F));
+        head.addOrReplaceChild("pupil", CubeListBuilder.create()
+                .texOffs(120, 120).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 0.0F, java.util.EnumSet.of(net.minecraft.core.Direction.NORTH)), PartPose.offset(-1.5F, -5.5F, -4.14F));
         PartDefinition jaw = head.addOrReplaceChild("jaw", CubeListBuilder.create()
                 .texOffs(12, 42).addBox(-2.0F, 0.5F, -2.2F, 4.0F, 8.0F, 2.0F)
                 .texOffs(60, 53).addBox(-2.5F, 9.0F, -5.5F, 5.0F, 2.0F, 6.0F)
@@ -116,9 +118,13 @@ public final class SwampLayer {
                 .texOffs(0, 74).addBox(-1.0F, 9.0F, -1.0F, 2.0F, 2.0F, 2.0F),
                 PartPose.offsetAndRotation(6.0F, -14.0F, 0.0F, -0.2F, 0.5F, -0.2F));
         PartDefinition web_l = arm_l.addOrReplaceChild("web_l", CubeListBuilder.create()
-                .texOffs(0, 0).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 11.0F)
+                .texOffs(7, 7).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 4.0F, BetsyModel.SHEET)
                 .texOffs(24, 42).addBox(-0.5F, -0.5F, 0.5F, 1.0F, 1.0F, 9.0F),
                 PartPose.offsetAndRotation(0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F));
+        PartDefinition web2_l = web_l.addOrReplaceChild("web2_l", CubeListBuilder.create()
+                .texOffs(3, 7).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 4.0F, BetsyModel.SHEET), PartPose.offset(0.0F, 0.0F, 4.0F));
+        web2_l.addOrReplaceChild("web3_l", CubeListBuilder.create()
+                .texOffs(0, 8).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 3.0F, BetsyModel.SHEET), PartPose.offset(0.0F, 0.0F, 4.0F));
         PartDefinition fore_l = arm_l.addOrReplaceChild("fore_l", CubeListBuilder.create()
                 .texOffs(8, 74).addBox(-1.0F, -1.0F, -1.0F, 2.0F, 2.0F, 2.0F)
                 .texOffs(0, 42).addBox(-1.5F, 1.0F, -1.5F, 3.0F, 8.0F, 3.0F)
@@ -126,8 +132,12 @@ public final class SwampLayer {
                 .texOffs(62, 69).addBox(-1.0F, 9.0F, -1.0F, 2.0F, 3.0F, 2.0F),
                 PartPose.offsetAndRotation(0.0F, 11.0F, 0.0F, -0.45F, 0.0F, 0.05F));
         PartDefinition webf_l = fore_l.addOrReplaceChild("webf_l", CubeListBuilder.create()
-                .texOffs(22, 0).addBox(0.0F, -3.0F, 0.0F, 0.0F, 14.0F, 10.0F),
+                .texOffs(28, 6).addBox(0.0F, -3.0F, 0.0F, 0.0F, 14.0F, 4.0F, BetsyModel.SHEET),
                 PartPose.offsetAndRotation(0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F));
+        PartDefinition webf2_l = webf_l.addOrReplaceChild("webf2_l", CubeListBuilder.create()
+                .texOffs(25, 7).addBox(0.0F, -3.0F, 0.0F, 0.0F, 14.0F, 3.0F, BetsyModel.SHEET), PartPose.offset(0.0F, 0.0F, 4.0F));
+        webf2_l.addOrReplaceChild("webf3_l", CubeListBuilder.create()
+                .texOffs(22, 7).addBox(0.0F, -3.0F, 0.0F, 0.0F, 14.0F, 3.0F, BetsyModel.SHEET), PartPose.offset(0.0F, 0.0F, 3.0F));
         PartDefinition hand_l = fore_l.addOrReplaceChild("hand_l", CubeListBuilder.create()
                 .texOffs(16, 74).addBox(-1.5F, 0.0F, -1.0F, 3.0F, 2.0F, 2.0F),
                 PartPose.offsetAndRotation(0.0F, 12.0F, 0.0F, 0.15F, 0.0F, 0.0F));
@@ -183,9 +193,13 @@ public final class SwampLayer {
                 .texOffs(0, 74).addBox(-1.0F, 9.0F, -1.0F, 2.0F, 2.0F, 2.0F),
                 PartPose.offsetAndRotation(-6.0F, -14.0F, 0.0F, -0.2F, -0.5F, 0.2F));
         PartDefinition web_r = arm_r.addOrReplaceChild("web_r", CubeListBuilder.create()
-                .texOffs(0, 0).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 11.0F)
+                .texOffs(7, 7).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 4.0F, BetsyModel.SHEET)
                 .texOffs(24, 42).addBox(-0.5F, -0.5F, 0.5F, 1.0F, 1.0F, 9.0F),
                 PartPose.offsetAndRotation(0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F));
+        PartDefinition web2_r = web_r.addOrReplaceChild("web2_r", CubeListBuilder.create()
+                .texOffs(3, 7).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 4.0F, BetsyModel.SHEET), PartPose.offset(0.0F, 0.0F, 4.0F));
+        web2_r.addOrReplaceChild("web3_r", CubeListBuilder.create()
+                .texOffs(0, 8).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 3.0F, BetsyModel.SHEET), PartPose.offset(0.0F, 0.0F, 4.0F));
         PartDefinition fore_r = arm_r.addOrReplaceChild("fore_r", CubeListBuilder.create()
                 .texOffs(8, 74).addBox(-1.0F, -1.0F, -1.0F, 2.0F, 2.0F, 2.0F)
                 .texOffs(116, 28).addBox(-0.5F, 1.0F, -0.5F, 1.0F, 11.0F, 1.0F)

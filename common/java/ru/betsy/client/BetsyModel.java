@@ -13,6 +13,11 @@ import org.joml.Vector3f;
 import ru.betsy.BetsyEntity;
 
 public class BetsyModel extends HierarchicalModel<BetsyEntity> {
+    /** Перепонка рисуется одной стороной: вторая лежала бы в той же плоскости. */
+    static final java.util.Set<net.minecraft.core.Direction> SHEET = java.util.EnumSet.of(net.minecraft.core.Direction.WEST);
+    private final ModelPart pupil;
+    /** Полосы перепонок от кости к краю. */
+    private final ModelPart[] sheets;
     /** Есть только у второй формы. */
     private final ModelPart neck;
     private final ModelPart root, body, key, head, jaw, mand_l, mand_r, ear_l, ear_r, arm_l, web_l, fore_l, webf_l, hand_l, leg_l, shin_l, foot_l, arm_r, web_r, fore_r, hand_r, leg_r, shin_r, foot_r;
@@ -42,6 +47,9 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         leg_r = root.getChild("leg_r");
         shin_r = root.getChild("leg_r").getChild("shin_r");
         foot_r = root.getChild("leg_r").getChild("shin_r").getChild("foot_r");
+        pupil = head.getChild("pupil");
+        ModelPart l2 = web_l.getChild("web2_l"), r2 = web_r.getChild("web2_r"), f2 = webf_l.getChild("webf2_l");
+        sheets = new ModelPart[]{l2, l2.getChild("web3_l"), r2, r2.getChild("web3_r"), f2, f2.getChild("webf3_l")};
         neck = body.hasChild("neckb") ? body.getChild("neckb") : null;
     }
 
@@ -101,6 +109,8 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         PartDefinition brow_r = head.addOrReplaceChild("brow_r", CubeListBuilder.create()
                 .texOffs(100, 74).addBox(-2.0F, -1.0F, -1.0F, 4.0F, 1.0F, 2.0F),
                 PartPose.offsetAndRotation(-2.4F, -9.6F, -4.5F, 0.0F, 0.0F, 0.32F));
+        head.addOrReplaceChild("pupil", CubeListBuilder.create()
+                .texOffs(120, 120).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 0.0F, java.util.EnumSet.of(net.minecraft.core.Direction.NORTH)), PartPose.offset(-2.3F, -7.9F, -4.2F));
         PartDefinition jaw = head.addOrReplaceChild("jaw", CubeListBuilder.create()
                 .texOffs(12, 74).addBox(-3.5F, -1.0F, -1.0F, 7.0F, 2.0F, 2.0F)
                 .texOffs(72, 60).addBox(-1.0F, -0.6F, -6.0F, 2.0F, 1.0F, 6.0F),
@@ -146,9 +156,13 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
                 .texOffs(50, 74).addBox(-1.0F, 9.0F, -1.0F, 2.0F, 2.0F, 2.0F),
                 PartPose.offsetAndRotation(6.0F, -14.0F, 0.0F, -0.2F, 0.5F, -0.2F));
         PartDefinition web_l = arm_l.addOrReplaceChild("web_l", CubeListBuilder.create()
-                .texOffs(0, 0).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 11.0F)
+                .texOffs(7, 7).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 4.0F, BetsyModel.SHEET)
                 .texOffs(24, 41).addBox(-0.5F, -0.5F, 0.5F, 1.0F, 1.0F, 9.0F),
                 PartPose.offsetAndRotation(0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F));
+        PartDefinition web2_l = web_l.addOrReplaceChild("web2_l", CubeListBuilder.create()
+                .texOffs(3, 7).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 4.0F, BetsyModel.SHEET), PartPose.offset(0.0F, 0.0F, 4.0F));
+        web2_l.addOrReplaceChild("web3_l", CubeListBuilder.create()
+                .texOffs(0, 8).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 3.0F, BetsyModel.SHEET), PartPose.offset(0.0F, 0.0F, 4.0F));
         PartDefinition fore_l = arm_l.addOrReplaceChild("fore_l", CubeListBuilder.create()
                 .texOffs(58, 74).addBox(-1.0F, -1.0F, -1.0F, 2.0F, 2.0F, 2.0F)
                 .texOffs(94, 28).addBox(-1.5F, 1.0F, -1.5F, 3.0F, 8.0F, 3.0F)
@@ -156,8 +170,12 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
                 .texOffs(92, 68).addBox(-1.0F, 9.0F, -1.0F, 2.0F, 3.0F, 2.0F),
                 PartPose.offsetAndRotation(0.0F, 11.0F, 0.0F, -0.45F, 0.0F, 0.05F));
         PartDefinition webf_l = fore_l.addOrReplaceChild("webf_l", CubeListBuilder.create()
-                .texOffs(22, 0).addBox(0.0F, -3.0F, 0.0F, 0.0F, 14.0F, 10.0F),
+                .texOffs(28, 6).addBox(0.0F, -3.0F, 0.0F, 0.0F, 14.0F, 4.0F, BetsyModel.SHEET),
                 PartPose.offsetAndRotation(0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F));
+        PartDefinition webf2_l = webf_l.addOrReplaceChild("webf2_l", CubeListBuilder.create()
+                .texOffs(25, 7).addBox(0.0F, -3.0F, 0.0F, 0.0F, 14.0F, 3.0F, BetsyModel.SHEET), PartPose.offset(0.0F, 0.0F, 4.0F));
+        webf2_l.addOrReplaceChild("webf3_l", CubeListBuilder.create()
+                .texOffs(22, 7).addBox(0.0F, -3.0F, 0.0F, 0.0F, 14.0F, 3.0F, BetsyModel.SHEET), PartPose.offset(0.0F, 0.0F, 3.0F));
         PartDefinition hand_l = fore_l.addOrReplaceChild("hand_l", CubeListBuilder.create()
                 .texOffs(66, 74).addBox(-1.5F, 0.0F, -1.0F, 3.0F, 2.0F, 2.0F),
                 PartPose.offsetAndRotation(0.0F, 12.0F, 0.0F, 0.15F, 0.0F, 0.0F));
@@ -213,9 +231,13 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
                 .texOffs(50, 74).addBox(-1.0F, 9.0F, -1.0F, 2.0F, 2.0F, 2.0F),
                 PartPose.offsetAndRotation(-6.0F, -14.0F, 0.0F, -0.2F, -0.5F, 0.2F));
         PartDefinition web_r = arm_r.addOrReplaceChild("web_r", CubeListBuilder.create()
-                .texOffs(0, 0).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 11.0F)
+                .texOffs(7, 7).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 4.0F, BetsyModel.SHEET)
                 .texOffs(24, 41).addBox(-0.5F, -0.5F, 0.5F, 1.0F, 1.0F, 9.0F),
                 PartPose.offsetAndRotation(0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F));
+        PartDefinition web2_r = web_r.addOrReplaceChild("web2_r", CubeListBuilder.create()
+                .texOffs(3, 7).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 4.0F, BetsyModel.SHEET), PartPose.offset(0.0F, 0.0F, 4.0F));
+        web2_r.addOrReplaceChild("web3_r", CubeListBuilder.create()
+                .texOffs(0, 8).addBox(0.0F, -1.0F, 0.0F, 0.0F, 17.0F, 3.0F, BetsyModel.SHEET), PartPose.offset(0.0F, 0.0F, 4.0F));
         PartDefinition fore_r = arm_r.addOrReplaceChild("fore_r", CubeListBuilder.create()
                 .texOffs(58, 74).addBox(-1.0F, -1.0F, -1.0F, 2.0F, 2.0F, 2.0F)
                 .texOffs(90, 28).addBox(-0.5F, 1.0F, -0.5F, 1.0F, 11.0F, 1.0F)
@@ -327,7 +349,8 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         body.xRot = Mth.lerp(reach, body.xRot, 0.5F + Mth.sin(age * 2.3F) * 0.012F);
 
         // Погоня: галоп на четвереньках
-        float run = angry * (1.0F - air) * Mth.clamp((amt - 0.25F) * 2.5F, 0.0F, 1.0F);
+        float climb = entity.pose(BetsyEntity.POSE_CLIMB, partial);
+        float run = Math.max(climb, angry * (1.0F - air) * Mth.clamp((amt - 0.25F) * 2.5F, 0.0F, 1.0F));
         root.y = Mth.lerp(run, root.y, 9.6F + 0.9F * Mth.sin(ph) + 0.4F * Mth.cos(ph));
         root.z = Mth.lerp(run, root.z, 7.0F);
         body.xRot = Mth.lerp(run, body.xRot, 1.45F + 0.06F * Mth.sin(ph) + 0.05F * Mth.cos(ph));
@@ -472,6 +495,25 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         web_r.zScale = Mth.lerp(hang, web_r.zScale, 0.631F);
         webf_l.zScale = Mth.lerp(hang, webf_l.zScale, 0.343F);
 
+        // Выглядывает: корпус перевешивается за угол, лапа держится за край
+        float peek = entity.pose(BetsyEntity.POSE_PEEK, partial), lean = Math.abs(peek);
+        if (lean > 0.001F) {
+            lean = lean * lean * (3.0F - 2.0F * lean);
+            float m = -Math.signum(peek), sway = Mth.sin(age * 0.07F) * 0.03F;
+            root.x += 8.0F * m * lean;
+            root.zRot += (0.34F + sway) * m * lean;
+            body.zRot += (0.26F + sway) * m * lean;
+            body.xRot = Mth.lerp(lean, body.xRot, 0.42F);
+            head.zRot += 0.45F * m * lean;
+            ModelPart arm = m > 0 ? arm_l : arm_r, fore = m > 0 ? fore_l : fore_r, hand = m > 0 ? hand_l : hand_r, other = m > 0 ? arm_r : arm_l;
+            arm.xRot = Mth.lerp(lean, arm.xRot, -1.75F);
+            arm.yRot = Mth.lerp(lean, arm.yRot, 0.75F * m);
+            arm.zRot = Mth.lerp(lean, arm.zRot, 0.1F * m);
+            fore.xRot = Mth.lerp(lean, fore.xRot, -0.95F);
+            hand.xRot = Mth.lerp(lean, hand.xRot, 0.9F + Math.max(0.0F, Mth.sin(age * 0.6F)) * (age % 70.0F < 22.0F ? 0.4F : 0.0F)); // постукивает когтями
+            other.xRot = Mth.lerp(lean, other.xRot, -0.5F);
+        }
+
         if (neck != null) {
             // Вторая форма: шея вытягивается, челюсть отвисает, голова свёрнута набок
             float grow = entity.pose(BetsyEntity.POSE_FORM, partial);
@@ -490,17 +532,29 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         }
 
         // На склоне корпус наклоняется вместе с землёй, резкие развороты сглажены
+        float dead = entity.dying(partial);
+        if (dead > 0.0F) collapse(dead);
         root.xRot -= entity.pose(BetsyEntity.POSE_SLOPE, partial) * 0.5F * (1.0F - hang) * (1.0F - air) * (1.0F - hide);
-        root.yRot += entity.turnLag(partial) * Mth.DEG_TO_RAD * (1.0F - hang);
+        root.yRot += entity.turnLag(partial) * Mth.DEG_TO_RAD * (1.0F - hang) * (1.0F - climb);
+        Quaternionf crawl = cling(entity, partial);
 
         // Взгляд: голова наводится на цель при любом наклоне спины, в том числе на бегу
         Quaternionf parent = new Quaternionf().rotationZYX(root.zRot, root.yRot, root.xRot)
                 .mul(new Quaternionf().rotationZYX(body.zRot, body.yRot, body.xRot));
         Quaternionf aim = new Quaternionf().rotationY(hy).rotateX(headPitch * Mth.DEG_TO_RAD).rotateZ(head.zRot);
+        if (crawl != null) {
+            // На стене и потолке макушка смотрит туда, где голове есть место
+            Vector3f look = new Vector3f(0, 0, -1).rotate(aim), up = new Vector3f(0, -1, 0).rotate(crawl), ahead = new Vector3f(0, 0, -1).rotate(crawl);
+            Vector3f crown = new Vector3f(up).mul(Math.max(0.15F, look.dot(ahead) + 0.6F)).add(new Vector3f(ahead).mul(Math.max(0.0F, look.dot(up))));
+            Vector3f side = new Vector3f(crown).cross(look);
+            if (side.length() > 0.05F) aim.slerp(basis(look, side.normalize()), climb);
+        }
         Quaternionf turned = new Quaternionf().rotationZYX(head.zRot, head.yRot, head.xRot)
-                .slerp(parent.conjugate().mul(aim), 1.0F - hang);
+                .slerp(parent.conjugate().mul(aim), (1.0F - hang) * (1.0F - Mth.clamp((dead - 24.0F) / 10.0F, 0.0F, 1.0F)));
         Vector3f angles = turned.getEulerAnglesZYX(new Vector3f());
         head.setRotation(angles.x, angles.y, angles.z);
+        if (dead > 0.0F) fallApart(dead);
+        sheetsAndEye(entity, partial, age, fp, flap, air, hang, run, ph);
 
         // Расколотая челюсть: чем шире пасть, тем дальше расходятся половины
         float split = Math.max(0.0F, jaw.xRot - 0.42F);
@@ -511,5 +565,121 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
 
         if (age % 37.0F < 4.0F) ear_l.yRot += 0.6F;
         if (age % 53.0F < 4.0F) ear_r.yRot -= 0.6F;
+    }
+
+    /** Взгляд вдоль look, side это направление вправо-влево модели. */
+    private static Quaternionf basis(Vector3f look, Vector3f side) {
+        Vector3f z = new Vector3f(look).negate(), y = new Vector3f(z).cross(side);
+        return new org.joml.Matrix3f(new Vector3f(side), y, z).getNormalizedRotation(new Quaternionf());
+    }
+
+    /** Кладёт корпус на стену или потолок. Возвращает поворот или null, если она на полу. */
+    private Quaternionf cling(BetsyEntity entity, float partial) {
+        Quaternionf world = entity.surface(partial);
+        if (world == null) return null;
+        Vector3f up = new Vector3f(0, 1, 0).rotate(world);
+        Vector3f shift = new Vector3f(0, 0.5F, 0).sub(new Vector3f(up).mul(0.5F));
+        // Из мира в оси модели: поворот корпуса, затем переворот осей x и y
+        Quaternionf body = new Quaternionf().rotationY((180.0F - Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot)) * Mth.DEG_TO_RAD).conjugate();
+        shift.rotate(body).mul(-16.0F, -16.0F, 16.0F);
+        Quaternionf q = body.mul(world);
+        q.set(-q.x, -q.y, q.z, q.w);
+        Vector3f at = new Vector3f(root.x, root.y - 24.0F, root.z).rotate(q).add(shift);
+        root.x = at.x;
+        root.y = at.y + 24.0F;
+        root.z = at.z;
+        Vector3f a = new Quaternionf(q).mul(new Quaternionf().rotationZYX(root.zRot, root.yRot, root.xRot)).getEulerAnglesZYX(new Vector3f());
+        root.setRotation(a.x, a.y, a.z);
+        return q;
+    }
+
+    private static float ramp(float t, float from, float to) {
+        float k = Mth.clamp((t - from) / (to - from), 0.0F, 1.0F);
+        return k * k * (3.0F - 2.0F * k);
+    }
+
+    /** Смерть: судороги, потом колени подгибаются и корпус валится вперёд. */
+    private void collapse(float t) {
+        float jerk = 1.0F - ramp(t, 14.0F, 28.0F), knees = ramp(t, 16.0F, 30.0F), down = ramp(t, 66.0F, 76.0F);
+        body.zRot += Mth.sin(t * 2.7F) * 0.3F * jerk;
+        body.xRot += Mth.sin(t * 1.9F) * 0.2F * jerk;
+        arm_l.zRot -= (0.6F + Mth.sin(t * 3.1F) * 0.5F) * jerk;
+        arm_r.zRot += (0.6F + Mth.sin(t * 2.3F) * 0.5F) * jerk;
+        head.zRot += Mth.sin(t * 3.7F) * 0.6F * jerk;
+        jaw.xRot = Mth.lerp(knees, jaw.xRot, 0.9F);
+        root.x = Mth.lerp(knees, root.x, 0.0F);
+        root.z = Mth.lerp(knees, root.z, 0.0F);
+        root.y = Mth.lerp(knees, root.y, 10.5F + down * 9.0F);
+        body.xRot = Mth.lerp(knees, body.xRot, 0.75F + down * 0.75F + Mth.sin(t * 0.5F) * 0.03F * (1.0F - down));
+        body.yRot *= 1.0F - knees;
+        body.zRot = Mth.lerp(knees, body.zRot, 0.08F);
+        for (ModelPart leg : new ModelPart[]{leg_l, leg_r}) {
+            leg.xRot = Mth.lerp(knees, leg.xRot, -0.55F - down * 0.95F);
+            leg.yRot = Mth.lerp(knees, leg.yRot, 0.0F);
+            leg.zRot = Mth.lerp(knees, leg.zRot, leg == leg_l ? -0.25F : 0.25F);
+        }
+        shin_l.xRot = Mth.lerp(knees, shin_l.xRot, 2.05F + down * 0.9F);
+        shin_r.xRot = Mth.lerp(knees, shin_r.xRot, 2.05F + down * 0.9F);
+        foot_l.xRot = Mth.lerp(knees, foot_l.xRot, 0.5F);
+        foot_r.xRot = Mth.lerp(knees, foot_r.xRot, 0.5F);
+        for (ModelPart arm : new ModelPart[]{arm_l, arm_r}) {
+            arm.xRot = Mth.lerp(knees, arm.xRot, -0.75F);
+            arm.yRot = Mth.lerp(knees, arm.yRot, 0.0F);
+            arm.zRot = Mth.lerp(knees, arm.zRot, arm == arm_l ? -0.12F : 0.12F);
+        }
+        fore_l.xRot = Mth.lerp(knees, fore_l.xRot, -0.15F);
+        fore_r.xRot = Mth.lerp(knees, fore_r.xRot, -0.15F);
+        fore_l.zRot *= 1.0F - knees;
+        fore_r.zRot *= 1.0F - knees;
+        key.zRot = t < 26.0F ? t * t * 0.03F : 20.0F;
+        head.xRot = Mth.lerp(knees, head.xRot, 0.15F);
+    }
+
+    /** По очереди отваливаются правая рука, голова и левая рука. */
+    private void fallApart(float t) {
+        drop(arm_r, t - 34.0F, -5.0F, 22.0F, new Quaternionf().rotationZYX(-0.35F, 0.4F, -1.5F));
+        drop(head, t - 45.0F, 3.0F, 19.0F, new Quaternionf().rotationZYX(2.0F, 0.7F, 0.25F));
+        drop(arm_l, t - 54.0F, 5.0F, 22.0F, new Quaternionf().rotationZYX(0.4F, -0.5F, -1.45F));
+    }
+
+    /** Падение части тела: до floor (высота центра над полом 24) с одним отскоком, rest это как она лежит. */
+    private void drop(ModelPart part, float t, float side, float floor, Quaternionf rest) {
+        if (t <= 0.0F) return;
+        Quaternionf torso = new Quaternionf().rotationZYX(root.zRot, root.yRot, root.xRot).mul(new Quaternionf().rotationZYX(body.zRot, body.yRot, body.xRot));
+        Vector3f from = new Vector3f(body.x, body.y, body.z).rotate(new Quaternionf().rotationZYX(root.zRot, root.yRot, root.xRot)).add(root.x, root.y, root.z);
+        Vector3f at = new Vector3f(part.x, part.y, part.z).rotate(torso).add(from);
+        float fall = Math.max(0.1F, floor - at.y), land = Mth.sqrt(2.0F * fall / 0.75F), y;
+        if (t < land) y = at.y + 0.375F * t * t;
+        else {
+            float b = (t - land) / 7.0F;
+            y = floor - (b < 1.0F ? 4.0F * b * (1.0F - b) * fall * 0.16F : 0.0F);
+        }
+        float slide = Math.min(1.0F, t / (land + 7.0F));
+        Vector3f now = new Vector3f(at.x + side * slide, y, at.z - 3.0F * slide);
+        Quaternionf back = new Quaternionf(torso).conjugate();
+        Vector3f local = now.sub(from).rotate(back);
+        part.setPos(local.x, local.y, local.z);
+        Quaternionf turn = new Quaternionf(torso).mul(new Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot)).slerp(rest, Math.min(1.0F, t / land));
+        Vector3f a = back.mul(turn).getEulerAnglesZYX(new Vector3f());
+        part.setRotation(a.x, a.y, a.z);
+    }
+
+    /** Перепонки колышутся волной от кости к краю, зрачок живёт сам по себе. */
+    private void sheetsAndEye(BetsyEntity entity, float partial, float age, float fp, float flap, float air, float hang, float run, float ph) {
+        float calm = 0.10F + 0.10F * hang, rush = 0.30F * run + 0.16F * air * (1.0F - flap);
+        for (int i = 0; i < sheets.length; i++) {
+            float side = i == 2 || i == 3 ? -1.0F : 1.0F, lag = 0.9F * (i % 2) + 0.4F * (i / 2);
+            float wave = Mth.sin(age * 0.08F - lag) * calm + Mth.sin(ph * 2.0F - lag * 1.3F) * rush + Mth.sin(age * 1.3F - lag * 1.6F) * 0.10F * Math.max(air, run);
+            // На взмахе ткань выгибается против движения крыла
+            wave += side * Mth.cos(fp - 0.5F - lag * 0.6F) * 0.42F * flap;
+            sheets[i].yRot = wave;
+            sheets[i].xRot = Mth.sin(age * 0.11F - lag * 2.0F) * 0.04F;
+        }
+        float size = entity.eye(2, partial);
+        boolean swamp = neck != null;
+        pupil.x += entity.eye(0, partial) * (swamp ? 0.75F : 0.62F);
+        pupil.y += entity.eye(1, partial) * (swamp ? 0.75F : 0.55F);
+        pupil.xScale = swamp ? 0.42F + 0.2F * (1.6F - size) : 0.34F * size;
+        pupil.yScale = swamp ? pupil.xScale : 0.34F * size + (entity.isAggressive() ? 0.35F : 0.06F); // в погоне зрачок вертикальный
     }
 }
