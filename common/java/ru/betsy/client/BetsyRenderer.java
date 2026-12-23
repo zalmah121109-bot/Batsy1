@@ -27,6 +27,17 @@ public class BetsyRenderer extends MobRenderer<BetsyEntity, BetsyModel> {
         super(context, new BetsyModel(context.bakeLayer(LAYER)), 0.5F);
         firstForm = getModel();
         secondForm = new BetsyModel(context.bakeLayer(SWAMP_LAYER));
+        // Замена отбитых рук: сняла с другой своей формы
+        addLayer(new RenderLayer<BetsyEntity, BetsyModel>(this) {
+            @Override
+            public void render(PoseStack pose, MultiBufferSource buffers, int light, BetsyEntity entity, float swing,
+                               float amount, float partial, float age, float headYaw, float headPitch) {
+                if (entity.isInvisible() || entity.part(BetsyEntity.ARM_LEFT) != BetsyEntity.PATCHED && entity.part(BetsyEntity.ARM_RIGHT) != BetsyEntity.PATCHED) return;
+                boolean second = entity.isSecondForm();
+                (second ? firstForm : secondForm).renderSpare(getParentModel(), entity, pose,
+                        buffers.getBuffer(RenderType.entityCutoutNoCull(second ? TEXTURE : SWAMP_TEXTURE)), light, getOverlayCoords(entity, 0.0F));
+            }
+        });
         addLayer(new RenderLayer<BetsyEntity, BetsyModel>(this) {
             @Override
             public void render(PoseStack pose, MultiBufferSource buffers, int light, BetsyEntity entity, float swing,

@@ -16,7 +16,7 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
     /** Плоские детали рисуются одной стороной: вторая лежала бы в той же плоскости и рябила. */
     static final java.util.Set<net.minecraft.core.Direction> SHEET = java.util.EnumSet.of(net.minecraft.core.Direction.WEST);
     static final java.util.Set<net.minecraft.core.Direction> FLAT = java.util.EnumSet.of(net.minecraft.core.Direction.NORTH);
-    private final ModelPart pupil;
+    private final ModelPart pupil, hole, lens;
     /** Полосы перепонок от кости к краю. */
     private final ModelPart[] sheets;
     /** Есть только у второй формы. */
@@ -49,6 +49,8 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         shin_r = root.getChild("leg_r").getChild("shin_r");
         foot_r = root.getChild("leg_r").getChild("shin_r").getChild("foot_r");
         pupil = head.getChild("pupil");
+        hole = head.getChild("hole");
+        lens = head.getChild("lens");
         ModelPart l2 = web_l.getChild("web2_l"), r2 = web_r.getChild("web2_r"), f2 = webf_l.getChild("webf2_l");
         sheets = new ModelPart[]{l2, l2.getChild("web3_l"), r2, r2.getChild("web3_r"), f2, f2.getChild("webf3_l")};
         neck = body.hasChild("neckb") ? body.getChild("neckb") : null;
@@ -110,6 +112,10 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         PartDefinition brow_r = head.addOrReplaceChild("brow_r", CubeListBuilder.create()
                 .texOffs(100, 74).addBox(-2.0F, -1.0F, -1.0F, 4.0F, 1.0F, 2.0F),
                 PartPose.offsetAndRotation(-2.4F, -9.6F, -4.5F, 0.0F, 0.0F, 0.32F));
+        head.addOrReplaceChild("hole", CubeListBuilder.create()
+                .texOffs(108, 120).addBox(-1.5F, -1.5F, 0.0F, 3.0F, 3.0F, 0.0F, FLAT), PartPose.offset(-2.3F, -7.9F, -4.17F));
+        head.addOrReplaceChild("lens", CubeListBuilder.create()
+                .texOffs(114, 120).addBox(-1.5F, -1.5F, 0.0F, 3.0F, 3.0F, 0.0F, FLAT), PartPose.offset(-2.3F, -7.9F, -4.17F));
         head.addOrReplaceChild("pupil", CubeListBuilder.create()
                 .texOffs(120, 120).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 0.0F, java.util.EnumSet.of(net.minecraft.core.Direction.NORTH)), PartPose.offset(-2.3F, -7.9F, -4.2F));
         PartDefinition jaw = head.addOrReplaceChild("jaw", CubeListBuilder.create()
@@ -577,6 +583,7 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         Vector3f angles = euler(turned);
         head.setRotation(angles.x, angles.y, angles.z);
         if (dead > 0.0F) fallApart(dead);
+        parts(entity, partial);
         sheetsAndEye(entity, partial, age, fp, flap, air, hang, run, ph);
 
         // Расколотая челюсть: чем шире пасть, тем дальше расходятся половины
@@ -693,6 +700,62 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         Quaternionf turn = new Quaternionf(torso).mul(new Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot)).slerp(rest, Math.min(1.0F, t / land));
         Vector3f a = euler(back.mul(turn));
         part.setRotation(a.x, a.y, a.z);
+    }
+
+    /** Сломанные и заменённые части. */
+    private void parts(BetsyEntity entity, float partial) {
+        int eye = entity.part(BetsyEntity.EYE);
+        hole.visible = eye == BetsyEntity.BROKEN;
+        lens.visible = eye == BetsyEntity.PATCHED;
+        pupil.visible = eye != BetsyEntity.BROKEN && (eye == BetsyEntity.WHOLE || neck == null);
+        arm(entity, partial, BetsyEntity.ARM_LEFT, arm_l, 1.0F);
+        arm(entity, partial, BetsyEntity.ARM_RIGHT, arm_r, -1.0F);
+    }
+
+    /** Чужую руку рисует отдельный слой, а отбитая ещё секунды три лежит там, где упала. */
+    private void arm(BetsyEntity entity, float partial, int part, ModelPart arm, float side) {
+        int state = entity.part(part);
+        float t = entity.sinceBroken(part, partial);
+        arm.visible = state == BetsyEntity.WHOLE || state == BetsyEntity.BROKEN && t < 70.0F;
+        if (state != BetsyEntity.BROKEN || !arm.visible || entity.brokePos(part) == null) return;
+        // Из осей корпуса в миг удара в нынешние
+        float yaw = Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
+        Quaternionf turn = new Quaternionf().rotationY((entity.brokeYaw(part) - yaw) * -Mth.DEG_TO_RAD);
+        turn.set(-turn.x, -turn.y, turn.z, turn.w);
+        net.minecraft.world.phys.Vec3 from = entity.brokePos(part).subtract(entity.getPosition(partial));
+        Vector3f shift = new Vector3f((float) from.x, (float) from.y, (float) from.z)
+                .rotate(new Quaternionf().rotationY((180.0F - yaw) * Mth.DEG_TO_RAD).conjugate()).mul(-16.0F, -16.0F, 16.0F);
+        float land = 8.0F, k = Math.min(1.0F, t / land), b = (t - land) / 7.0F, slide = Math.min(1.0F, t / 15.0F);
+        float y = t < land ? Mth.lerp(k * k, 1.0F, 22.0F) : 22.0F - (b < 1.0F ? 4.0F * b * (1.0F - b) * 4.0F : 0.0F);
+        Vector3f at = new Vector3f(side * (6.0F + 9.0F * slide), y - 24.0F, -5.0F + 4.0F * slide).rotate(turn).add(shift).add(0, 24.0F, 0);
+        if (t > 60.0F) at.y += (t - 60.0F) * 0.4F; // уходит под землю
+        Quaternionf rootTurn = new Quaternionf().rotationZYX(root.zRot, root.yRot, root.xRot);
+        Quaternionf torso = new Quaternionf(rootTurn).mul(new Quaternionf().rotationZYX(body.zRot, body.yRot, body.xRot));
+        Vector3f base = new Vector3f(body.x, body.y, body.z).rotate(rootTurn).add(root.x, root.y, root.z);
+        Quaternionf back = torso.conjugate();
+        Vector3f local = at.sub(base).rotate(back);
+        arm.setPos(local.x, local.y, local.z);
+        Quaternionf lie = turn.mul(new Quaternionf().rotationZYX(-1.5F * side * k, 0.5F * side + k * 0.6F, -0.4F * (1.0F - k)));
+        Vector3f a = euler(back.mul(lie));
+        arm.setRotation(a.x, a.y, a.z);
+    }
+
+    /** Рисует руки другой формы вместо отбитых: this это модель, чьи руки пошли на замену. */
+    void renderSpare(BetsyModel owner, BetsyEntity entity, com.mojang.blaze3d.vertex.PoseStack pose, com.mojang.blaze3d.vertex.VertexConsumer buffer, int light, int overlay) {
+        ModelPart[] mine = {arm_l, web_l, sheets[0], sheets[1], fore_l, webf_l, sheets[4], sheets[5], hand_l, arm_r, web_r, sheets[2], sheets[3], fore_r, hand_r};
+        ModelPart[] his = {owner.arm_l, owner.web_l, owner.sheets[0], owner.sheets[1], owner.fore_l, owner.webf_l, owner.sheets[4], owner.sheets[5], owner.hand_l,
+                owner.arm_r, owner.web_r, owner.sheets[2], owner.sheets[3], owner.fore_r, owner.hand_r};
+        for (int i = 0; i < mine.length; i++) mine[i].copyFrom(his[i]);
+        pose.pushPose();
+        owner.root.translateAndRotate(pose);
+        owner.body.translateAndRotate(pose);
+        for (int side = 0; side < 2; side++) {
+            if (entity.part(BetsyEntity.ARM_LEFT + side) != BetsyEntity.PATCHED) continue;
+            ModelPart arm = side == 0 ? arm_l : arm_r;
+            arm.visible = true;
+            arm.render(pose, buffer, light, overlay);
+        }
+        pose.popPose();
     }
 
     /** Перепонки колышутся волной от кости к краю, зрачок живёт сам по себе. */

@@ -101,9 +101,11 @@ public class Film {
         for (int i = 0; i < 260; i++) { int x = r.nextInt(70) - 35, z = r.nextInt(100) - 60; if (Math.abs(x) > 7) set(x, 0, z, Blocks.FERN.defaultBlockState()); }
         DIRTY.clear();
         List<Step> l = new ArrayList<>();
-        l.add(sc("peek", 5, 300, 15, () -> { fill(1, 0, 7, 4, 4, 9, plank); fill(-9, 0, 9, -3, 4, 10, plank); aim = at(0, 1.6, 10); fov = 50; for (int k = 0; k < 30 && all().isEmpty(); k++) Director.spawnPeek(p); need(!all().isEmpty(), "no peek"); }, n -> { BetsyEntity e = one(); if (e != null && e.peeking() != 0) sc++; if (sc == 1) { aim = e.position().add(-1.5, 1.9, 0); fov = 34; } if (sc == 45) aim = null; return e == null || n > 200; }));
-        l.add(sc("back", 5, 300, 15, () -> { fill(1, 0, 7, 4, 4, 9, plank); fill(-9, 0, 9, -3, 4, 10, plank); fov = 60; hideAt = 0; for (int k = 0; k < 30 && all().isEmpty(); k++) Director.spawnPeek(p); need(!all().isEmpty(), "no peek"); cam = all().get(0).position().add(-3, 2.6, 3.2); }, n -> { BetsyEntity e = one(); return e == null || n > 220; }));
-        l.add(sc("walk", 5, 300, 15, () -> { fill(1, 0, 7, 4, 4, 9, plank); fill(-9, 0, 9, -3, 4, 10, plank); aim = at(0, 1.6, 10); fov = 50; for (int k = 0; k < 30 && all().isEmpty(); k++) Director.spawnPeek(p); need(!all().isEmpty(), "no peek"); }, n -> { BetsyEntity e = one(); if (e != null) { aim = e.position().add(0, 1.9, 0); fov = 40; } if (n > 40 && n % 2 == 0) tp(Math.sin((n - 40) * .02) * 2.2, 0, 0, 0, 0); return e == null || n > 260; }));
+        l.add(sc("arm", 5, 170, 0, () -> { BetsyEntity e = mk(0, 0, 5, 3); add(e); cam = at(-3.4, 1.9, 1.6); aim = at(0, 1.4, 4.5); fov = 65; tp(0, 0, -3, 0, 0); }, n -> { BetsyEntity e = one(); if (n == 30) e.breakPart(w, 1); if (n > 60) aim = null; return hits > 0; }));
+        l.add(sc("arm2", 5, 130, 0, () -> { BetsyEntity e = mk(0, 0, 5, 0); e.setNoAi(true); add(e); cam = at(2.6, 2, 1.6); aim = at(0, 1.4, 5); fov = 60; tp(0, 0, -3, 0, 0); }, n -> { BetsyEntity e = one(); if (n == 20) e.breakPart(w, 2); if (n == 60) e.breakPart(w, 1); return false; }));
+        l.add(sc("eye", 5, 150, 0, () -> { BetsyEntity e = mk(0, 0, 4, 0); e.setNoAi(true); add(e); cam = at(-.5, 2.55, 2.0); aim = at(.05, 2.5, 4); fov = 50; tp(0, 0, -2, 0, 0); }, n -> { BetsyEntity e = one(); if (n == 30) e.breakPart(w, 0); if (n == 90) { e.repair(); Memory.patch(p, 0); e.setup(p, 2); } return false; }));
+        l.add(sc("patched", 5, 150, 0, () -> { for (int i = 0; i < 3; i++) Memory.patch(p, i); BetsyEntity e = mk(-1.1, 0, 5, 2); e.setNoAi(true); add(e); BetsyEntity f = mk(1.3, 0, 5, 2); f.setNoAi(true); f.setLeftHanded(true); add(f); cam = at(0, 2, .6); aim = at(0, 1.6, 5); fov = 60; tp(0, 0, -3, 0, 0); }, n -> { if (n > 60) cam = at(Math.sin((n - 60) * .02) * 2.5, 2.2, 1.2); return false; }));
+        l.add(sc("blind", 5, 260, 0, () -> { put(0, 12); one().breakPart(w, 0); fov = 60; }, n -> hits > 0));
         return l;
     }
 }

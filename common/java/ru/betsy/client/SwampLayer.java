@@ -65,6 +65,10 @@ public final class SwampLayer {
                 .texOffs(52, 62).addBox(-2.5F, -0.2F, -3.9F, 5.0F, 2.0F, 4.0F)
                 .texOffs(38, 74).addBox(-3.0F, -7.0F, -4.06F, 3.0F, 3.0F, 0.0F, BetsyModel.FLAT),
                 PartPose.offsetAndRotation(0.0F, -24.0F, -3.0F, -0.28F, 0.0F, 0.0F));
+        head.addOrReplaceChild("hole", CubeListBuilder.create()
+                .texOffs(108, 120).addBox(-1.5F, -1.5F, 0.0F, 3.0F, 3.0F, 0.0F, BetsyModel.FLAT), PartPose.offset(-1.5F, -5.5F, -4.1F));
+        head.addOrReplaceChild("lens", CubeListBuilder.create()
+                .texOffs(114, 120).addBox(-1.5F, -1.5F, 0.0F, 3.0F, 3.0F, 0.0F, BetsyModel.FLAT), PartPose.offset(-1.5F, -5.5F, -4.1F));
         head.addOrReplaceChild("pupil", CubeListBuilder.create()
                 .texOffs(120, 120).addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 0.0F, java.util.EnumSet.of(net.minecraft.core.Direction.NORTH)), PartPose.offset(-1.5F, -5.5F, -4.14F));
         PartDefinition jaw = head.addOrReplaceChild("jaw", CubeListBuilder.create()
