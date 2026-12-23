@@ -245,10 +245,10 @@ public final class Director {
             int first = r.nextBoolean() ? 1 : -1;
             for (int side : new int[]{first, -first}) {
                 Vec3 out = new Vec3(-to.z * side, 0, to.x * side);
-                for (double t = -0.4D; t <= 0.45D; t += 0.1D) {
+                for (double t = -0.45D; t <= 0.45D; t += 0.1D) {
                     Vec3 at = Vec3.atBottomCenterOf(pos).add(out.scale(t));
                     if (!level.noCollision(new AABB(at.x - 0.45D, at.y + 0.01D, at.z - 0.45D, at.x + 0.45D, at.y + 2.9D, at.z + 0.45D))) continue;
-                    if (sees(level, p, at.add(out.scale(0.4D)).add(0, 0.7D, 0)) || sees(level, p, at.add(out.scale(0.4D)).add(0, 2.4D, 0)) || sees(level, p, at.subtract(out.scale(0.5D)).add(0, 1.6D, 0))) continue;
+                    if (sees(level, p, at.add(out.scale(0.6D)).add(0, 0.7D, 0)) || sees(level, p, at.add(out.scale(0.6D)).add(0, 2.4D, 0)) || sees(level, p, at.subtract(out.scale(0.5D)).add(0, 1.6D, 0))) continue;
                     if (!sees(level, p, at.add(out.scale(0.95D)).add(0, 2.0D, 0)) || !level.noCollision(new AABB(at.add(out.scale(0.95D)).add(0, 2.0D, 0), at.add(out.scale(0.95D)).add(0, 2.0D, 0)).inflate(0.3D))) continue;
                     BetsyEntity e = Platform.entityType().create(level);
                     if (e == null) return false;

@@ -121,7 +121,7 @@ public class BetsyEntity extends Monster {
 
     // Позы игры сами синхронизируются с клиентом, а у мобов ни на что не влияют. Берём свободные
     private static final Pose ON_WALL = Pose.DIGGING, ON_CEILING = Pose.EMERGING, ON_FLOOR = Pose.SNIFFING;
-    private static final Pose PEEK_RIGHT = Pose.CROAKING, PEEK_LEFT = Pose.USING_TONGUE, OWL = Pose.ROARING;
+    private static final Pose PEEK_RIGHT = Pose.CROAKING, PEEK_LEFT = Pose.USING_TONGUE, TUCKED = Pose.SITTING, OWL = Pose.ROARING;
 
     /** Ползёт по стене, потолку или перебирается через край. */
     public boolean isClimbing() {
@@ -132,6 +132,11 @@ public class BetsyEntity extends Monster {
     /** Куда выглядывает: 1 вправо, -1 влево, 0 не выглядывает. */
     public int peeking() {
         return getPose() == PEEK_RIGHT ? 1 : getPose() == PEEK_LEFT ? -1 : 0;
+    }
+
+    /** Спряталась за углом: уши сложены, лапы прижаты. */
+    public boolean isTucked() {
+        return getPose() == TUCKED;
     }
 
     /** Корпус не доворачивается вслед за головой. */
@@ -340,9 +345,9 @@ public class BetsyEntity extends Monster {
     }
 
     // Плавные переходы между позами, считаются только на клиенте
-    public static final int POSE_HANG = 0, POSE_HIDE = 1, POSE_AIR = 2, POSE_FLAP = 3, POSE_ANGRY = 4, POSE_SPEED = 5, POSE_FORM = 6, POSE_SLOPE = 7, POSE_CLIMB = 8, POSE_PEEK = 9;
-    private final float[] poseNow = new float[10];
-    private final float[] poseOld = new float[10];
+    public static final int POSE_HANG = 0, POSE_HIDE = 1, POSE_AIR = 2, POSE_FLAP = 3, POSE_ANGRY = 4, POSE_SPEED = 5, POSE_FORM = 6, POSE_SLOPE = 7, POSE_CLIMB = 8, POSE_PEEK = 9, POSE_TUCK = 10;
+    private final float[] poseNow = new float[11];
+    private final float[] poseOld = new float[11];
     private int airTicks;
     private float visualYaw, turnNow, turnOld;
 
@@ -373,11 +378,12 @@ public class BetsyEntity extends Monster {
             isSecondForm() ? 1.0F : 0.0F,
             flying || leaping || isClimbing() ? 0.0F : (float) Mth.clamp(dy / 0.35D, -1.0D, 1.0D),
             isClimbing() ? 1.0F : 0.0F,
-            peeking()
+            peeking(),
+            isTucked() ? 1.0F : 0.0F
         };
         for (int i = 0; i < goal.length; i++) {
             // Только что появилась: сразу в нужной позе, без перехода
-            poseNow[i] = tickCount < 3 ? goal[i] : poseNow[i] + (goal[i] - poseNow[i]) * (i == POSE_SPEED ? 0.15F : i == POSE_FORM ? 0.12F : i == POSE_AIR || i == POSE_SLOPE ? 0.2F : i == POSE_PEEK ? (goal[i] == 0.0F ? 0.4F : 0.09F) : 0.3F);
+            poseNow[i] = tickCount < 3 ? goal[i] : poseNow[i] + (goal[i] - poseNow[i]) * (i == POSE_SPEED ? 0.15F : i == POSE_FORM ? 0.12F : i == POSE_AIR || i == POSE_SLOPE ? 0.2F : i == POSE_TUCK ? (goal[i] > 0.0F ? 0.45F : 0.08F) : i == POSE_PEEK ? (goal[i] == 0.0F ? 0.4F : 0.09F) : 0.3F);
             if (Math.abs(goal[i] - poseNow[i]) < 0.01F) poseNow[i] = goal[i];
         }
         visualYaw = tickCount < 3 ? yBodyRot : visualYaw + Mth.wrapDegrees(yBodyRot - visualYaw) * 0.35F;
@@ -512,7 +518,7 @@ public class BetsyEntity extends Monster {
     @Override
     public void aiStep() {
         super.aiStep();
-        if (level().isClientSide && !isHiding() && !isHanging() && peeking() == 0 && getRandom().nextInt(4) == 0) {
+        if (level().isClientSide && !isHiding() && !isHanging() && peeking() == 0 && !isTucked() && getRandom().nextInt(4) == 0) {
             double x = getRandomX(0.5D), y = getY() + 0.8D + getRandom().nextDouble() * 1.8D, z = getRandomZ(0.5D);
             level().addParticle(ParticleTypes.SMOKE, x, y, z, 0.0D, 0.03D, 0.0D);
             if (isAggressive()) level().addParticle(ParticleTypes.SMALL_FLAME, x, y, z, 0.0D, 0.02D, 0.0D);
@@ -1017,9 +1023,18 @@ public class BetsyEntity extends Monster {
         peekSide = side;
         peekOut = out;
         peekTicks = -25;
+        setPose(TUCKED);
         double dx = player.getX() - getX(), dz = player.getZ() - getZ();
         setYRot((float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F);
         yBodyRot = yHeadRot = getYRot();
+    }
+
+    /** Видна ли игроку точка сбоку от неё, в сторону края. */
+    private boolean shows(ServerLevel level, Player target, double side) {
+        for (double y : new double[]{0.8D, 2.4D}) {
+            if (level.clip(new ClipContext(target.getEyePosition(), position().add(peekOut.scale(side)).add(0.0D, y, 0.0D), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, this)).getType() == HitResult.Type.MISS) return true;
+        }
+        return false;
     }
 
     private void tickPeek(ServerLevel level, Player target) {
@@ -1037,7 +1052,13 @@ public class BetsyEntity extends Monster {
         }
         peekTicks++;
         if (!out) {
-            if (peekTicks < 0) return;
+            // Игрок сместился: подвигается вдоль стены, чтобы не торчать и чтобы было откуда выглянуть
+            Vec3 to = target.getEyePosition().subtract(position()).multiply(1, 0, 1).normalize();
+            peekOut = new Vec3(-to.z * peekSide, 0, to.x * peekSide);
+            double shift = shows(level, target, 0.6D) ? -0.07D : !shows(level, target, 1.0D) ? 0.05D : 0.0D;
+            Vec3 step = peekOut.scale(shift);
+            if (shift != 0 && level.noCollision(this, getBoundingBox().move(step))) setPos(getX() + step.x, getY(), getZ() + step.z);
+            if (peekTicks < 0 || shift < 0) return;
             if (ducks >= 3 || life > 1200) {
                 // Просто больше не выглянет
                 playSound(ModSounds.BREATH.get(), 0.4F, 0.7F);
@@ -1053,7 +1074,7 @@ public class BetsyEntity extends Monster {
         boolean seen = target.getViewVector(1.0F).dot(face.subtract(target.getEyePosition()).normalize()) > 0.9D;
         if (seen && peekTicks < 1000) peekTicks = Math.max(peekTicks, 1000); // заметили: ещё миг смотрит в ответ
         if (peekTicks > 1022 || !seen && peekTicks > 160 && peekTicks < 1000) {
-            setPose(Pose.STANDING);
+            setPose(TUCKED);
             ducks++;
             peekTicks = -30 - getRandom().nextInt(50);
             playSound(ModSounds.TICKING.get(), 0.35F, 1.5F);

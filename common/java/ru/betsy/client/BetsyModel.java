@@ -515,6 +515,28 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
             other.xRot = Mth.lerp(lean, other.xRot, -0.5F);
         }
 
+        // Спряталась за углом: уши складываются веером за спину, лапы прижаты к бокам
+        float tuck = entity.pose(BetsyEntity.POSE_TUCK, partial);
+        if (tuck > 0.001F) {
+            tuck = tuck * tuck * (3.0F - 2.0F * tuck);
+            ear_l.xScale = ear_r.xScale = Mth.lerp(tuck, 1.0F, 0.26F);
+            ear_l.xRot = Mth.lerp(tuck, ear_l.xRot, -1.95F);
+            ear_r.xRot = Mth.lerp(tuck, ear_r.xRot, -1.85F);
+            ear_l.yRot = Mth.lerp(tuck, ear_l.yRot, 0.0F);
+            ear_r.yRot = Mth.lerp(tuck, ear_r.yRot, 0.0F);
+            ear_l.zRot = Mth.lerp(tuck, ear_l.zRot, -0.12F);
+            ear_r.zRot = Mth.lerp(tuck, ear_r.zRot, 0.12F);
+            head.zRot *= 1.0F - tuck;
+            arm_l.zRot = Mth.lerp(tuck, arm_l.zRot, 0.16F);
+            arm_r.zRot = Mth.lerp(tuck, arm_r.zRot, -0.16F);
+            arm_l.yRot = Mth.lerp(tuck, arm_l.yRot, 0.0F);
+            arm_r.yRot = Mth.lerp(tuck, arm_r.yRot, 0.0F);
+            arm_l.xRot = Mth.lerp(tuck, arm_l.xRot, -0.45F);
+            arm_r.xRot = Mth.lerp(tuck, arm_r.xRot, -0.45F);
+            fore_l.xRot = Mth.lerp(tuck, fore_l.xRot, -1.1F);
+            fore_r.xRot = Mth.lerp(tuck, fore_r.xRot, -1.1F);
+        }
+
         if (neck != null) {
             // Вторая форма: шея вытягивается, челюсть отвисает, голова свёрнута набок
             float grow = entity.pose(BetsyEntity.POSE_FORM, partial);
@@ -564,8 +586,8 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         mand_l.zRot = -0.5F * split;
         mand_r.zRot = 0.5F * split;
 
-        if (age % 37.0F < 4.0F) ear_l.yRot += 0.6F;
-        if (age % 53.0F < 4.0F) ear_r.yRot -= 0.6F;
+        if (tuck < 0.5F && age % 37.0F < 4.0F) ear_l.yRot += 0.6F;
+        if (tuck < 0.5F && age % 53.0F < 4.0F) ear_r.yRot -= 0.6F;
     }
 
     /** Взгляд вдоль look, side это направление вправо-влево модели. */
