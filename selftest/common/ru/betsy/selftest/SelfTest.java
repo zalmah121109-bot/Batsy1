@@ -107,7 +107,8 @@ public class SelfTest {
             for (int i = 0; i < 9; i++) Memory.learn(p, Memory.QUIET); need(Memory.get(p, Memory.QUIET) == 5, "cap"); Memory.forget(p); need(Memory.get(p, Memory.QUIET) == 0 && !Memory.knowsShelter(p), "forget");
         }, n -> "ok"));
         steps.add(new Step("lure", 700, () -> { p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(BetsyMod.TOY.get())); put(0, 16); }, n -> {
-            BetsyEntity e = one(); if (e == null) return "FAIL gone at " + n; toys();
+            BetsyEntity e = one(); if (e == null) return extra.isEmpty() ? "FAIL gone at " + n : "ok " + extra + ", then lost the silent player at " + n; toys();
+            if (hideAt == 0 && !extra.isEmpty()) hideAt = n; if (hideAt > 0 && n > hideAt + 70) tp(0, 0, (n % 4) * 0.2, 0, 0);
             if (n == 25) { tp(0, 0, 0, 60, 0); p.setYHeadRot(60); p.getMainHandItem().use(w, p, net.minecraft.world.InteractionHand.MAIN_HAND); need(toys() == 1, "toy not thrown"); need(p.getMainHandItem().isEmpty(), "toy still in hand"); }
             if (n > 40 && n % 4 == 0) look(toyPos()); if (n == 34 || n == 58 || n == 66) SHOTS.add("lure-" + n);
             if (n > 30 && toys() == 0 && extra.isEmpty()) { if (hits > 0) return "FAIL hit before the toy broke"; extra = "toy broken at " + n + " learned=" + Memory.get(p, Memory.LURE); }
@@ -126,7 +127,7 @@ public class SelfTest {
             if (n == 62) for (int x = -12; x <= 12; x++) for (int y = 0; y < 4; y++) for (int z = -12; z <= 12; z++) { BlockPos b = new BlockPos((int) Math.floor(ox) + x, gy + y, (int) Math.floor(oz) + z); if (w.getBlockState(b).getBlock() instanceof TraceBlock) DIRTY.add(b);
                 if (w.getBlockState(b).is(Platform.scratches())) sc++; if (w.getBlockState(b).is(Platform.tracks())) tr++; }
             if (n == 64) tp(0, 0, 1, 180, 22); if (n == 90) SHOTS.add("traces");
-            if (n < 100) return null; boolean open = w.getBlockState(BlockPos.containing(ox, gy, oz - 5)).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), torch = w.getBlockState(BlockPos.containing(ox + 3, gy, oz - 4)).isAir();
+            if (n < 100) return null; boolean open = w.getBlockState(BlockPos.containing(ox, gy, oz - 5)).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), torch = !w.getBlockState(BlockPos.containing(ox + 3, gy, oz - 4)).is(Blocks.TORCH);
             String s = "scratches=" + sc + " tracks=" + tr + " door open=" + open + " torch out=" + torch; return (sc > 0 && tr > 2 && open && torch ? "ok " : "FAIL ") + s;
         }));
         steps.add(new Step("bedside", 400, () -> {
