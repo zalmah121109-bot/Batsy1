@@ -47,8 +47,21 @@ public final class Memory {
         return d.contains(PLACE) && BlockPos.of(d.getLong(PLACE)).distSqr(p.blockPosition()) < range * range;
     }
 
+    private static final String PATCHES = "betsy_patches";
+
+    /** Какие части она заменила после встреч с этим игроком. */
+    public static int patches(ServerPlayer p) {
+        return Director.data(p).getInt(PATCHES);
+    }
+
+    public static void patch(ServerPlayer p, int part) {
+        CompoundTag d = Director.data(p);
+        d.putInt(PATCHES, d.getInt(PATCHES) | 1 << part);
+    }
+
     public static void forget(ServerPlayer p) {
         CompoundTag d = Director.data(p);
+        d.remove(PATCHES);
         for (String trick : ALL) d.remove(trick);
         d.remove(PLACE);
     }

@@ -288,6 +288,16 @@ public class SelfTest {
             BetsyEntity e = one(); if (e == null) return sc > 0 && hits == 0 ? "ok peeked " + sc + " times, left at " + n : "FAIL peeks=" + sc + " hits=" + hits; if (e.peeking() != 0 && airT == 0) sc++; airT = e.peeking();
             if (n > 45) look(e.getEyePosition()); return null; }));
         steps.add(new Step("swoop", 400, () -> { put(0, 38); tr = 0; }, n -> { BetsyEntity e = one(); if (e == null) return "FAIL gone"; if (e.isFlying()) tr++; if (n % 4 == 0) tp(0, 0, (n % 8) * 0.05, 0, 0); return hits > 0 ? (tr > 0 ? "ok" : "FAIL no flight,") + " flew=" + tr + " hit at " + n : null; }));
+        for (int part = 0; part < 3; part++) { int q = part; steps.add(new Step("break-" + part, 500, () -> { BetsyEntity e = Platform.entityType().create(w); e.moveTo(ox, gy, oz + 2.6, 180, 0); e.yBodyRot = e.yHeadRot = 180; e.setup(p, 3); w.addFreshEntity(e); sc = 0; extra = ""; }, n -> {
+            BetsyEntity e = one(); if (e == null) return "FAIL gone";
+            if (e.part(q) != 1) { if (n > 6 && n % 12 == 0) { double x = q == 0 ? 0 : q == 1 ? 0.5 : -0.5; e.teleportTo(ox, gy, oz + 2.6); look(e.position().add(x, q == 0 ? e.isSecondForm() ? 2.9 : 2.6 : 1.8, q == 0 ? -.25 : -.5)); e.hurt(w.damageSources().playerAttack(p), 7); sc++; } for (int i = 0; i < 3; i++) if (i != q && e.part(i) == 1) return "FAIL broke part " + i; return n > 300 ? "FAIL not broken, swings=" + sc : null; }
+            if (extra.isEmpty()) { extra = "broken after " + sc + " swings hp=" + e.getHealth(); hits = 0; }
+            if (hits == 0) { tp(0, 0, (n % 4) * .2, 0, 0); return n > 420 ? "FAIL no hit after" : null; }
+            BetsyEntity f = Platform.entityType().create(w); f.setup(p, 3); return (f.part(q) == 2 ? "ok " : "FAIL not patched ") + extra + ", then dealt " + lastDmg;
+        })); }
+        steps.add(new Step("one-arm-climb", 700, () -> { fill(-2, 0, -2, 2, 9, 2, stone); fill(-3, 9, -3, 3, 9, 3, stone); tp(0, 10, 0, 0, 40); put(0, 14); one().breakPart(w, 1); tr = 0; }, n -> { BetsyEntity e = one(); if (e == null) return "FAIL gone"; if (e.isFlying()) tr++; return hits > 0 ? (tr == 0 ? "ok climbed, hit at " : "FAIL flew, hit at ") + n + " damage=" + lastDmg : null; }));
+        steps.add(new Step("blind", 700, () -> { put(0, 14); one().breakPart(w, 0); }, n -> { if (one() == null) return hits == 0 ? "ok lost the silent player at " + n : "INFO left after hit"; return hits > 0 ? "FAIL found a silent player at " + n : null; }));
+        steps.add(new Step("blind-walk", 700, () -> { put(0, 12); one().breakPart(w, 0); }, n -> { tp(0, 0, (n % 10) * .1, 0, 0); return hits > 0 ? "ok heard steps, hit at " + n : one() == null ? "FAIL lost" : null; }));
         steps.add(new Step("death", 160, () -> { need(Director.spawn(p, 3), "spawn=false"); }, n -> {
             BetsyEntity e = one(); if (n == 5) { extra = "hp=" + e.getHealth(); e.hurt(w.damageSources().playerAttack(p), 1000); }
             if (n == 90 && e == null) return "FAIL gone too early"; if (n < 115) return null; int k = 0; for (ItemEntity i : w.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(60))) k += i.getItem().getCount();

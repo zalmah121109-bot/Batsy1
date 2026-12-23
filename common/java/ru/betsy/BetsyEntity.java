@@ -15,6 +15,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -25,6 +26,8 @@ import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
@@ -112,11 +115,147 @@ public class BetsyEntity extends Monster {
         victim = player.getUUID();
         stage = newStage;
         setAggressive(newStage == HUNT);
+        // Сломанное в прошлый раз заменила чужими деталями
+        int patches = Memory.patches(player);
+        for (int i = 0; i < 3; i++) if ((patches >> i & 1) != 0 && part(i) == WHOLE) setPart(i, PATCHED);
     }
 
     /** Висит под потолком. Флаг «без гравитации» сам синхронизируется с клиентом. */
     public boolean isHanging() {
         return isNoGravity() && !isAggressive() && !isClimbing();
+    }
+
+    // ---- Повреждения
+    public static final int EYE = 0, ARM_LEFT = 1, ARM_RIGHT = 2;
+    public static final int WHOLE = 0, BROKEN = 1, PATCHED = 2;
+    private static final int[] POWER = {1, 3, 9};
+    private final float[] wounds = new float[3];
+
+    /** Состояние части. Хранится числом палочек в слоте ботинок: снаряжение игра сама передаёт клиенту. */
+    public int part(int i) {
+        ItemStack stack = getItemBySlot(EquipmentSlot.FEET);
+        return stack.isEmpty() ? WHOLE : (stack.getCount() - 1) / POWER[i] % 3;
+    }
+
+    private void setPart(int i, int state) {
+        ItemStack stack = getItemBySlot(EquipmentSlot.FEET);
+        int code = (stack.isEmpty() ? 0 : stack.getCount() - 1) + (state - part(i)) * POWER[i];
+        setItemSlot(EquipmentSlot.FEET, code == 0 ? ItemStack.EMPTY : new ItemStack(Items.STICK, code + 1));
+        setDropChance(EquipmentSlot.FEET, 0.0F);
+        int lost = armsLost();
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.43D * (1.0D - 0.07D * lost));
+        updateDamage();
+    }
+
+    private int armsLost() {
+        return (part(ARM_LEFT) == BROKEN ? 1 : 0) + (part(ARM_RIGHT) == BROKEN ? 1 : 0);
+    }
+
+    /** С одной рукой бьёт на треть слабее, без рук только кусает. */
+    private float strength() {
+        return armsLost() == 0 ? 1.0F : armsLost() == 1 ? 0.65F : 0.35F;
+    }
+
+    private void updateDamage() {
+        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue((isSecondForm() ? 13.0D : 12.0D) * strength());
+    }
+
+    /** Без глаза идёт только на звук. */
+    public boolean isBlind() {
+        return part(EYE) == BROKEN;
+    }
+
+    /** Ломает часть. Чинить её она будет уже к следующей встрече. */
+    public void breakPart(ServerLevel level, int i) {
+        if (part(i) == BROKEN || !isAlive()) return;
+        setPart(i, BROKEN);
+        if (victim != null && level.getPlayerByUUID(victim) instanceof ServerPlayer sp) Memory.patch(sp, i);
+        Vec3 at = i == EYE ? partSpot(i) : partSpot(i).add(0.0D, 0.3D, 0.0D);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 30, 0.15D, 0.15D, 0.15D, 0.5D);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 10, 0.15D, 0.15D, 0.15D, 0.02D);
+        playSound(i == EYE ? net.minecraft.sounds.SoundEvents.GLASS_BREAK : net.minecraft.sounds.SoundEvents.ANVIL_LAND, 1.2F, i == EYE ? 0.7F : 0.6F);
+        playSound(ModSounds.SCREAM.get(), 1.3F, i == EYE ? 1.3F : 0.8F);
+        stopClimb(level);
+        if (stage == STALK || stage == HUNT && isHiding()) {
+            setPose(Pose.STANDING);
+            setShiftKeyDown(false);
+            stage = HUNT;
+            life = 40;
+        }
+        if (i != EYE) setNoGravity(false); // с одним крылом не летают
+        stunned = i == EYE ? 45 : 30;
+        if (i == EYE) {
+            // Слышит только то, что было, и начинает искать заново
+            silence = 21;
+            heard = position();
+        }
+    }
+
+    public void repair() {
+        for (int i = 0; i < 3; i++) {
+            setPart(i, WHOLE);
+            wounds[i] = 0.0F;
+        }
+    }
+
+    /** Где сейчас находится часть, если смотреть грубо: позы разные, и руки с головой уезжают. */
+    private Vec3 partSpot(int i) {
+        double side, up, ahead;
+        double speed = position().subtract(xo, yo, zo).horizontalDistance();
+        if (isFlying()) {
+            side = 1.0D; up = i == EYE ? 2.6D : 2.0D; ahead = i == EYE ? 0.4D : 0.1D;
+        } else if (isHanging()) {
+            side = 0.5D; up = i == EYE ? 0.7D : 1.4D; ahead = 0.2D;
+        } else if (isHiding()) {
+            side = 0.5D; up = i == EYE ? 1.9D : 1.1D; ahead = i == EYE ? 0.7D : 0.4D;
+        } else if (isAggressive() && speed > 0.12D) {
+            side = 0.55D; up = i == EYE ? 1.6D : 0.9D; ahead = i == EYE ? 1.0D : 0.6D;
+        } else {
+            side = 0.5D; up = i == EYE ? isSecondForm() ? 2.9D : 2.6D : isAggressive() ? 1.8D : 1.5D; ahead = i == EYE ? 0.25D : isAggressive() ? 0.5D : 0.0D;
+        }
+        side *= i == EYE ? 0.0D : i == ARM_LEFT ? 1.0D : -1.0D;
+        float yaw = yBodyRot * Mth.DEG_TO_RAD;
+        double fx = -Mth.sin(yaw), fz = Mth.cos(yaw);
+        // Левая рука слева от неё самой
+        return position().add(fx * ahead + fz * side, up, fz * ahead - fx * side);
+    }
+
+    /** Решает, в какую часть пришёлся удар, и копит урон. */
+    private void wound(ServerLevel level, DamageSource source, float amount) {
+        if (source.getEntity() == null || source.getDirectEntity() == null) return;
+        boolean melee = source.getDirectEntity() == source.getEntity();
+        Vec3 from, ray;
+        if (melee) {
+            from = source.getEntity().getEyePosition();
+            ray = source.getEntity().getViewVector(1.0F);
+        } else {
+            Vec3 v = source.getDirectEntity().getDeltaMovement();
+            ray = v.lengthSqr() > 0.01D ? v.normalize() : source.getDirectEntity().getViewVector(1.0F);
+            from = source.getDirectEntity().position().subtract(ray.scale(2.0D));
+        }
+        int best = -1;
+        double near = 1.0D;
+        for (int i = 0; i < 3; i++) {
+            if (part(i) == BROKEN) continue;
+            Vec3 to = partSpot(i).subtract(from);
+            double off = to.subtract(ray.scale(Math.max(0.0D, to.dot(ray)))).length() / (i == EYE ? 0.5D : 0.45D);
+            if (off < near) {
+                near = off;
+                best = i;
+            }
+        }
+        if (best < 0) return;
+        if (best == EYE) {
+            // В глаз можно попасть только спереди
+            float yaw = yHeadRot * Mth.DEG_TO_RAD;
+            if (ray.x * -Mth.sin(yaw) + ray.z * Mth.cos(yaw) > 0.2D) return;
+        }
+        wounds[best] += amount;
+        float limit = (best == EYE ? 16.0F : 26.0F) * (part(best) == PATCHED ? 0.65F : 1.0F);
+        Vec3 at = partSpot(best);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 6, 0.1D, 0.1D, 0.1D, 0.25D);
+        playSound(net.minecraft.sounds.SoundEvents.IRON_GOLEM_HURT, 0.7F, wounds[best] > limit * 0.5F ? 0.7F : 1.2F);
+        if (wounds[best] >= limit) breakPart(level, best);
     }
 
     // Позы игры сами синхронизируются с клиентом, а у мобов ни на что не влияют. Берём свободные
@@ -196,7 +335,7 @@ public class BetsyEntity extends Monster {
         if (isSecondForm()) return;
         setLeftHanded(true);
         // Болотная бьёт чуть сильнее
-        if (getAttribute(Attributes.ATTACK_DAMAGE) != null) getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(13.0D);
+        updateDamage();
         playSound(ModSounds.MORPH.get(), 2.0F, 1.0F);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1.5D, getZ(), 30, 0.4D, 0.9D, 0.4D, 0.02D);
         level.sendParticles(ParticleTypes.SPLASH, getX(), getY() + 1.5D, getZ(), 40, 0.4D, 0.9D, 0.4D, 0.1D);
@@ -390,6 +529,7 @@ public class BetsyEntity extends Monster {
         turnNow = Mth.clamp(Mth.wrapDegrees(visualYaw - yBodyRot), -110.0F, 110.0F);
         tickSurface(dx, dy, dz);
         tickEye();
+        tickParts();
     }
 
     // Как лежит корпус в мире: плавно перетекает с пола на стену и на потолок
@@ -459,6 +599,40 @@ public class BetsyEntity extends Monster {
         eyeNow[0] += (Mth.clamp(x, -1, 1) - eyeNow[0]) * 0.6F;
         eyeNow[1] += (Mth.clamp(y, -1, 1) - eyeNow[1]) * 0.6F;
         eyeNow[2] += (size - eyeNow[2]) * 0.18F;
+    }
+
+    // Когда и где отвалилась часть: рука падает на том месте, где её отбили
+    private final int[] seenPart = new int[3], brokeAt = {-1000, -1000, -1000};
+    private final Vec3[] brokePos = new Vec3[3];
+    private final float[] brokeYaw = new float[3];
+
+    private void tickParts() {
+        for (int i = 0; i < 3; i++) {
+            int now = part(i);
+            if (now == BROKEN && seenPart[i] != BROKEN && tickCount > 5) {
+                brokeAt[i] = tickCount;
+                brokePos[i] = position();
+                brokeYaw[i] = yBodyRot;
+            }
+            seenPart[i] = now;
+            if (now == BROKEN && deadTicks == 0 && getRandom().nextInt(i == EYE ? 25 : 12) == 0) {
+                Vec3 at = partSpot(i).add(0.0D, i == EYE ? 0.0D : 0.35D, 0.0D);
+                level().addParticle(i == EYE ? ParticleTypes.SMOKE : ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 0.0D, 0.05D, 0.0D);
+            }
+        }
+    }
+
+    /** Сколько тиков назад отбили часть. */
+    public float sinceBroken(int i, float partial) {
+        return tickCount - brokeAt[i] + partial;
+    }
+
+    public Vec3 brokePos(int i) {
+        return brokePos[i];
+    }
+
+    public float brokeYaw(int i) {
+        return brokeYaw[i];
     }
 
     /** 0 и 1 это сдвиг зрачка от -1 до 1, 2 это его размер. */
@@ -548,7 +722,8 @@ public class BetsyEntity extends Monster {
             vanish(level);
             return;
         }
-        getLookControl().setLookAt(target, 60.0F, 60.0F);
+        if (isBlind() && stage == HUNT && heard != null) getLookControl().setLookAt(heard.x + Mth.sin(life * 0.13F) * 3.0D, heard.y + 1.2D, heard.z + Mth.cos(life * 0.17F) * 3.0D);
+        else getLookControl().setLookAt(target, 60.0F, 60.0F);
 
         if (stage == BEDSIDE) {
             tickBedside(level, target);
@@ -723,7 +898,7 @@ public class BetsyEntity extends Monster {
         }
         if (silence > 20 && !hasLineOfSight(target)) getLookControl().setLookAt(heard.x, heard.y + 1.0D, heard.z);
         if (silence > 20 && life % 100 == 50) playSound(ModSounds.BREATH.get(), 1.6F, 0.8F);
-        if (silence > 40 && life % 100 == 0) {
+        if (silence > 40 && life % 100 == 0 && !isBlind()) {
             // Эхолокация находит и неподвижного игрока, если между ними нет стены
             playSound(ModSounds.ECHO.get(), 2.0F, 1.0F);
             // Кто часто замирает, того ищет дальше и дольше
@@ -732,7 +907,7 @@ public class BetsyEntity extends Monster {
                 silence = 0;
             }
         }
-        if (silence > 260 + 60 * knows(target, Memory.QUIET)) {
+        if (silence > (isBlind() ? 170 : 260) + 60 * knows(target, Memory.QUIET)) {
             learn(target, Memory.QUIET);
             vanish(level);
             return;
@@ -775,7 +950,7 @@ public class BetsyEntity extends Monster {
             return;
         }
         // Далёкую жертву на открытом месте догоняет по воздуху
-        if (swoopCooldown == 0 && silence < 30 && onGround() && distanceTo(target) > 17 && distanceTo(target) < 48
+        if (swoopCooldown == 0 && armsLost() == 0 && silence < 30 && onGround() && distanceTo(target) > 17 && distanceTo(target) < 48
                 && level.canSeeSky(blockPosition().above(2)) && level.canSeeSky(target.blockPosition().above()) && hasLineOfSight(target)) {
             swoopCooldown = 260;
             flyPath = null;
@@ -836,7 +1011,7 @@ public class BetsyEntity extends Monster {
     /** Игрок выше, и к нему есть путь по воздуху: прямой или в обход веток и крыш. */
     private boolean canFlyTo(ServerLevel level, Player target) {
         flyPath = null;
-        if (target.getY() - getY() < 1.4D) return false;
+        if (target.getY() - getY() < 1.4D || armsLost() > 0) return false;
         if (hasLineOfSight(target)) return true;
         flyPath = Crawl.fly(level, blockPosition(), target.blockPosition());
         return flyPath != null;
@@ -890,6 +1065,7 @@ public class BetsyEntity extends Monster {
 
     /** Ползёт к игроку по поверхностям. false, если дороги нет. */
     private boolean startClimb(ServerLevel level, Player target) {
+        if (armsLost() == 2) return false; // нечем держаться
         BlockPos goal = target.blockPosition();
         List<Crawl.Spot> path = Crawl.path(level, Crawl.start(level, blockPosition()), goal, s -> s.pos().distSqr(goal) <= 2.1D, false, 30);
         if (path == null) return false;
@@ -1159,6 +1335,7 @@ public class BetsyEntity extends Monster {
     }
 
     private boolean climbable(ServerLevel level, Player target) {
+        if (armsLost() == 2) return false;
         BlockPos goal = target.blockPosition();
         return Crawl.path(level, Crawl.start(level, blockPosition()), goal, s -> s.pos().distSqr(goal) <= 2.1D, false, 30) != null;
     }
@@ -1180,8 +1357,8 @@ public class BetsyEntity extends Monster {
         double moved = lastTargetPos == null ? 1.0D : now.distanceTo(lastTargetPos);
         if (lastTargetPos != null && moved < 2.0D) targetStep = targetStep.scale(0.6D).add(now.subtract(lastTargetPos).scale(0.4D));
         lastTargetPos = now;
-        double range = 3.0D;
-        if (moved > 0.02D && !target.isShiftKeyDown()) range = target.isSprinting() ? 40.0D : 22.0D;
+        double range = isBlind() ? 1.6D : 3.0D;
+        if (moved > 0.02D && !target.isShiftKeyDown()) range = target.isSprinting() ? 40.0D : isBlind() ? 14.0D : 22.0D;
         return distanceTo(target) < range;
     }
 
@@ -1191,7 +1368,7 @@ public class BetsyEntity extends Monster {
         Vec3 v = getDeltaMovement();
         double speed = v.horizontalDistance();
         if (speed < 0.05D || horizontalCollision) return;
-        double k = Math.max(1.0D, 0.36D / speed);
+        double k = Math.max(1.0D, (0.36D - 0.05D * armsLost()) / speed);
         setDeltaMovement(v.x * k, Math.min(v.y, -0.5D), v.z * k);
     }
 
@@ -1229,7 +1406,7 @@ public class BetsyEntity extends Monster {
     /** Прыжок на расправленных перепонках. */
     private void tryLeap(Player target) {
         float dist = distanceTo(target);
-        if (leapCooldown > 0 || silence > 5 || !onGround() || dist < 6 || dist > 12 || Math.abs(target.getY() - getY()) > 1.1D || !hasLineOfSight(target)) return;
+        if (leapCooldown > 0 || armsLost() > 0 || silence > 5 || !onGround() || dist < 6 || dist > 12 || Math.abs(target.getY() - getY()) > 1.1D || !hasLineOfSight(target)) return;
         Vec3 to = target.position().subtract(position()).multiply(1, 0, 1).normalize();
         setDeltaMovement(to.x * 1.05D, 0.34D, to.z * 1.05D);
         hasImpulse = true;
@@ -1270,7 +1447,7 @@ public class BetsyEntity extends Monster {
         // Лицо на весь экран при первом ударе, дальше только изредка
         if (target instanceof ServerPlayer sp && (!scared || getRandom().nextInt(4) == 0)) Platform.sendScare(sp, getRandom().nextInt(4) + (isSecondForm() ? 4 : 0));
         scared = true;
-        if (fixedDamage > 0) target.hurt(damageSources().mobAttack(this), fixedDamage);
+        if (fixedDamage > 0) target.hurt(damageSources().mobAttack(this), fixedDamage * strength());
         else doHurtTarget(target);
         target.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100));
     }
@@ -1324,7 +1501,9 @@ public class BetsyEntity extends Monster {
         }
         if (isHanging() && !level().isClientSide) drop(source.getEntity() instanceof Player p ? p : null);
         if (isHiding() && source.getEntity() instanceof Player p && !level().isClientSide) pounce(p);
-        return super.hurt(source, amount * 0.5F);
+        boolean hit = super.hurt(source, amount * 0.5F);
+        if (hit && level() instanceof ServerLevel level && isAlive()) wound(level, source, amount);
+        return hit;
     }
 
     @Override

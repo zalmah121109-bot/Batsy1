@@ -10,6 +10,14 @@ import net.minecraft.server.level.ServerPlayer;
 public final class ModCommands {
     private ModCommands() {}
 
+    private static BetsyEntity nearest(ServerPlayer p) {
+        BetsyEntity best = null;
+        for (BetsyEntity e : p.serverLevel().getEntitiesOfClass(BetsyEntity.class, p.getBoundingBox().inflate(48.0D))) {
+            if (best == null || e.distanceToSqr(p) < best.distanceToSqr(p)) best = e;
+        }
+        return best;
+    }
+
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("betsy").requires(s -> s.hasPermission(2))
                 .then(Commands.literal("stage").then(Commands.argument("n", IntegerArgumentType.integer(0, 3)).executes(c -> {
@@ -64,6 +72,16 @@ public final class ModCommands {
                     c.getSource().sendSuccess(() -> Component.translatable("commands.betsy.memory", Memory.get(p, Memory.MASK), Memory.get(p, Memory.QUIET),
                             Memory.get(p, Memory.LURE), Memory.get(p, Memory.HIGH), Memory.get(p, Memory.SHELTER)), false);
                     return 1;
+                }))
+                .then(Commands.literal("break").then(Commands.argument("part", IntegerArgumentType.integer(1, 3)).executes(c -> {
+                    BetsyEntity e = nearest(c.getSource().getPlayerOrException());
+                    if (e != null) e.breakPart(c.getSource().getLevel(), IntegerArgumentType.getInteger(c, "part") - 1);
+                    return e == null ? 0 : 1;
+                })))
+                .then(Commands.literal("repair").executes(c -> {
+                    BetsyEntity e = nearest(c.getSource().getPlayerOrException());
+                    if (e != null) e.repair();
+                    return e == null ? 0 : 1;
                 }))
                 .then(Commands.literal("forget").executes(c -> {
                     Memory.forget(c.getSource().getPlayerOrException());
