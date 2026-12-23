@@ -4,6 +4,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -14,6 +15,10 @@ public final class Platform {
 
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(BetsyMod.ID, path);
+    }
+
+    public static void setStepHeight(BetsyEntity entity, float height) {
+        entity.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(height);
     }
 
     public static Block scratches() {

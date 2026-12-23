@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.151'
 }
 
-version = '1.5.0'
+version = '1.5.1'
 group = 'ru.betsy'
 base.archivesName = 'betsy-neoforge-1.21.1'
 

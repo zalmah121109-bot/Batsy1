@@ -48,6 +48,10 @@ public final class Platform {
         return new ResourceLocation(BetsyMod.ID, path);
     }
 
+    public static void setStepHeight(BetsyEntity entity, float height) {
+        entity.setMaxUpStep(height);
+    }
+
     public static Block scratches() {
         return BetsyMod.SCRATCHES.get();
     }

@@ -8,6 +8,8 @@ import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.util.Mth;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import ru.betsy.BetsyEntity;
 
 public class BetsyModel extends HierarchicalModel<BetsyEntity> {
@@ -280,7 +282,7 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         float spd = entity.pose(BetsyEntity.POSE_SPEED, partial);
 
         key.zRot = age * (entity.isAggressive() ? 0.35F : 0.06F);
-        float ph = swing * 0.72F, fp = age * 0.449F, amt = Math.min(1.0F, amount);
+        float ph = swing * 0.9F, fp = age * 0.449F, amt = Math.min(1.0F, amount);
         float hy = headYaw * Mth.DEG_TO_RAD, hp = headPitch * Mth.DEG_TO_RAD * 0.6F;
         // Резкий наклон головы раз в несколько секунд
         float beat = age % 90.0F, tilt = 0.0F;
@@ -486,6 +488,19 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
             root.zRot += Mth.sin(age * 2.9F) * 0.09F * spasm;
             head.yRot += Mth.sin(age * 3.7F) * 0.5F * spasm;
         }
+
+        // На склоне корпус наклоняется вместе с землёй, резкие развороты сглажены
+        root.xRot -= entity.pose(BetsyEntity.POSE_SLOPE, partial) * 0.5F * (1.0F - hang) * (1.0F - air) * (1.0F - hide);
+        root.yRot += entity.turnLag(partial) * Mth.DEG_TO_RAD * (1.0F - hang);
+
+        // Взгляд: голова наводится на цель при любом наклоне спины, в том числе на бегу
+        Quaternionf parent = new Quaternionf().rotationZYX(root.zRot, root.yRot, root.xRot)
+                .mul(new Quaternionf().rotationZYX(body.zRot, body.yRot, body.xRot));
+        Quaternionf aim = new Quaternionf().rotationY(hy).rotateX(headPitch * Mth.DEG_TO_RAD).rotateZ(head.zRot);
+        Quaternionf turned = new Quaternionf().rotationZYX(head.zRot, head.yRot, head.xRot)
+                .slerp(parent.conjugate().mul(aim), 1.0F - hang);
+        Vector3f angles = turned.getEulerAnglesZYX(new Vector3f());
+        head.setRotation(angles.x, angles.y, angles.z);
 
         // Расколотая челюсть: чем шире пасть, тем дальше расходятся половины
         float split = Math.max(0.0F, jaw.xRot - 0.42F);

@@ -65,12 +65,13 @@ public class BetsyEntity extends Monster {
         if (getNavigation() instanceof GroundPathNavigation nav) {
             nav.setCanOpenDoors(true);
         }
+        Platform.setStepHeight(this, 1.3F); // ступеньки в блок берёт с ходу, без прыжков
     }
 
     public static AttributeSupplier.Builder attributes() {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 100.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.375D)
+                .add(Attributes.MOVEMENT_SPEED, 0.43D)
                 .add(Attributes.ATTACK_DAMAGE, 12.0D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.8D)
                 .add(Attributes.FOLLOW_RANGE, 64.0D);
@@ -174,7 +175,7 @@ public class BetsyEntity extends Monster {
         silence = 0;
         blockedChecks = 0;
         getLookControl().setLookAt(toy.getX(), toy.getY(), toy.getZ());
-        if (life % 5 == 0) getNavigation().moveTo(toy, 1.0D);
+        if (life % 5 == 0) runTo(toy.position(), 1.0D);
         if (distanceTo(toy) > 2.2F) return;
         level.sendParticles(ParticleTypes.CRIT, toy.getX(), toy.getY() + 0.2D, toy.getZ(), 20, 0.2D, 0.2D, 0.2D, 0.2D);
         playSound(ModSounds.STEP.get(), 1.5F, 1.6F);
@@ -256,9 +257,17 @@ public class BetsyEntity extends Monster {
     }
 
     // Плавные переходы между позами, считаются только на клиенте
-    public static final int POSE_HANG = 0, POSE_HIDE = 1, POSE_AIR = 2, POSE_FLAP = 3, POSE_ANGRY = 4, POSE_SPEED = 5, POSE_FORM = 6;
-    private final float[] poseNow = new float[7];
-    private final float[] poseOld = new float[7];
+    public static final int POSE_HANG = 0, POSE_HIDE = 1, POSE_AIR = 2, POSE_FLAP = 3, POSE_ANGRY = 4, POSE_SPEED = 5, POSE_FORM = 6, POSE_SLOPE = 7;
+    private final float[] poseNow = new float[8];
+    private final float[] poseOld = new float[8];
+    private int airTicks;
+    private float visualYaw, turnNow, turnOld;
+
+    /** Насколько видимый поворот корпуса отстаёт от настоящего, в градусах: сглаживает резкие развороты. */
+    public float turnLag(float partial) {
+        return Mth.lerp(partial, turnOld, turnNow);
+    }
+
 
     public float pose(int i, float partial) {
         return Mth.lerp(partial, poseOld[i], poseNow[i]);
@@ -267,31 +276,43 @@ public class BetsyEntity extends Monster {
     private void tickPoses() {
         double dx = getX() - xo, dz = getZ() - zo;
         boolean flying = isFlying();
+        double dy = getY() - yo;
+        airTicks = onGround() || isInWater() ? 0 : airTicks + 1;
+        // Перепонки раскрывает только в настоящем прыжке, а не на каждой ступеньке
+        boolean leaping = airTicks > 8 || airTicks > 0 && dy > 0.2D;
         float[] goal = {
             isHanging() ? 1.0F : 0.0F,
             isHiding() ? 1.0F : 0.0F,
-            flying || isAggressive() && !onGround() ? 1.0F : 0.0F,
+            flying || isAggressive() && (leaping || isInWater()) ? 1.0F : 0.0F,
             flying ? 1.0F : 0.0F,
             isAggressive() ? 1.0F : 0.0F,
             (float) Math.min(1.0D, Math.sqrt(dx * dx + dz * dz) / 0.3D),
-            isSecondForm() ? 1.0F : 0.0F
+            isSecondForm() ? 1.0F : 0.0F,
+            flying || leaping ? 0.0F : (float) Mth.clamp(dy / 0.35D, -1.0D, 1.0D)
         };
         for (int i = 0; i < goal.length; i++) {
             // Только что появилась: сразу в нужной позе, без перехода
-            poseNow[i] = tickCount < 3 ? goal[i] : poseNow[i] + (goal[i] - poseNow[i]) * (i == POSE_SPEED ? 0.15F : i == POSE_FORM ? 0.12F : 0.3F);
+            poseNow[i] = tickCount < 3 ? goal[i] : poseNow[i] + (goal[i] - poseNow[i]) * (i == POSE_SPEED ? 0.15F : i == POSE_FORM ? 0.12F : i == POSE_AIR || i == POSE_SLOPE ? 0.2F : 0.3F);
             if (Math.abs(goal[i] - poseNow[i]) < 0.01F) poseNow[i] = goal[i];
         }
+        visualYaw = tickCount < 3 ? yBodyRot : visualYaw + Mth.wrapDegrees(yBodyRot - visualYaw) * 0.35F;
+        turnNow = Mth.clamp(Mth.wrapDegrees(visualYaw - yBodyRot), -110.0F, 110.0F);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!level().isClientSide) return;
+        System.arraycopy(poseNow, 0, poseOld, 0, poseNow.length);
+        turnOld = turnNow;
+        tickPoses();
+        if (tickCount < 3) System.arraycopy(poseNow, 0, poseOld, 0, poseNow.length);
     }
 
     /** Корпус дымит, а в погоне ещё и искрит. */
     @Override
     public void aiStep() {
         super.aiStep();
-        if (level().isClientSide) {
-            System.arraycopy(poseNow, 0, poseOld, 0, poseNow.length);
-            tickPoses();
-            if (tickCount < 3) System.arraycopy(poseNow, 0, poseOld, 0, poseNow.length);
-        }
         if (level().isClientSide && !isHiding() && !isHanging() && getRandom().nextInt(4) == 0) {
             double x = getRandomX(0.5D), y = getY() + 0.8D + getRandom().nextDouble() * 1.8D, z = getRandomZ(0.5D);
             level().addParticle(ParticleTypes.SMOKE, x, y, z, 0.0D, 0.03D, 0.0D);
@@ -363,7 +384,7 @@ public class BetsyEntity extends Monster {
         if (sunTicks > 120 || shade == null && sunTicks > 40) {
             vanish(level);
         } else if (shade != null && sunTicks % 5 == 1) {
-            getNavigation().moveTo(shade.getX() + 0.5D, shade.getY(), shade.getZ() + 0.5D, 1.12D);
+            getNavigation().moveTo(shade.getX() + 0.5D, shade.getY(), shade.getZ() + 0.5D, 0.98D);
         }
         return true;
     }
@@ -424,7 +445,7 @@ public class BetsyEntity extends Monster {
         if (life % 5 == 0) {
             // Чёрная форма заходит со спины
             Vec3 back = target.position().subtract(target.getViewVector(1.0F).multiply(2.0D, 0.0D, 2.0D));
-            if (distanceTo(target) < 6 || !getNavigation().moveTo(back.x, back.y, back.z, 0.88D)) getNavigation().moveTo(target, 0.88D);
+            if (distanceTo(target) < 6 || !getNavigation().moveTo(back.x, back.y, back.z, 0.77D)) getNavigation().moveTo(target, 0.77D);
         }
         if (life % 15 == 0) snuffLight(level);
         if (life % 160 == 0) playSound(ModSounds.BREATH.get(), 0.45F, 0.9F);
@@ -475,7 +496,7 @@ public class BetsyEntity extends Monster {
         } else {
             silence++;
         }
-        if (silence > 20) getLookControl().setLookAt(heard.x, heard.y + 1.0D, heard.z);
+        if (silence > 20 && !hasLineOfSight(target)) getLookControl().setLookAt(heard.x, heard.y + 1.0D, heard.z);
         if (silence > 20 && life % 100 == 50) playSound(ModSounds.BREATH.get(), 1.6F, 0.8F);
         if (silence > 40 && life % 100 == 0) {
             // Эхолокация находит и неподвижного игрока, если между ними нет стены
@@ -507,9 +528,9 @@ public class BetsyEntity extends Monster {
             return;
         }
         if (life % 20 == 0 && onGround() && distanceTo(target) < 24) {
-            blockedChecks = canWalkTo(target.blockPosition()) ? 0 : blockedChecks + 1;
+            blockedChecks = canWalkTo(groundUnder(level, target)) ? 0 : blockedChecks + 1;
         }
-        if (blockedChecks >= (knows(target, Memory.HIGH) >= 2 ? 1 : 3)) {
+        if (blockedChecks >= (knows(target, Memory.HIGH) >= 2 ? 2 : 3)) {
             // Пешком не добраться: взлететь или устроить засаду
             blockedChecks = 0;
             if (canFlyTo(level, target)) {
@@ -528,12 +549,26 @@ public class BetsyEntity extends Monster {
         } else if (life % 5 == 0) {
             boolean near = position().distanceToSqr(heard) < 2.5D;
             if (silence > 0 && near) getNavigation().stop();
-            else getNavigation().moveTo(heard.x, heard.y, heard.z, distanceTo(target) > 16 ? 1.15D : 1.0D);
+            else runTo(heard, distanceTo(target) > 16 ? 1.1D : 1.0D);
         }
         if (life % 40 == 0) playSound(ModSounds.TICKING.get(), 1.6F, 1.3F);
         if (life % 20 == 0) snuffLight(level);
         tryLeap(target);
         if (inReach(target)) strike(level, target, 0.0F);
+    }
+
+    /** Бегущий вприпрыжку игрок то и дело в воздухе: важна земля под ним. */
+    private static BlockPos groundUnder(ServerLevel level, Player target) {
+        BlockPos pos = target.blockPosition();
+        for (int i = 0; i < 3 && isFree(level, pos.below()); i++) pos = pos.below();
+        return pos;
+    }
+
+    /** Новый путь начинается с центра её же блока, из-за чего она дёргалась назад. Сразу берём следующую точку. */
+    private void runTo(Vec3 to, double speed) {
+        if (!getNavigation().moveTo(to.x, to.y, to.z, speed)) return;
+        Path path = getNavigation().getPath();
+        if (path != null && path.getNextNodeIndex() == 0 && path.getNodeCount() > 1) path.setNextNodeIndex(1);
     }
 
     private boolean canWalkTo(BlockPos pos) {
@@ -626,7 +661,7 @@ public class BetsyEntity extends Monster {
             if (getRandom().nextInt(700) == 0) playSound(ModSounds.BREATH.get(), 0.4F, 0.75F);
             if (ambushTicks % 900 == 450 && level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) Traces.scratchAt(level, blockPosition().above(), getRandom());
         } else if (ambushTicks % 10 == 0) {
-            getNavigation().moveTo(hideout.getX() + 0.5D, hideout.getY(), hideout.getZ() + 0.5D, 0.78D);
+            getNavigation().moveTo(hideout.getX() + 0.5D, hideout.getY(), hideout.getZ() + 0.5D, 0.7D);
         }
         if (ambushTicks % 10 == 0) {
             ItemEntity toy = lure(level, target);
@@ -676,16 +711,22 @@ public class BetsyEntity extends Monster {
 
     /** Вблизи на ровном месте бежит прямо на игрока и чуть впереди него, а не по его следам. */
     private boolean chargeAt(ServerLevel level, Player target) {
-        if (!onGround() || distanceTo(target) > 9 || Math.abs(target.getY() - getY()) > 1.2D || !hasLineOfSight(target)) return false;
+        if (!onGround() || distanceTo(target) > 14 || Math.abs(target.getY() - getY()) > 3.5D || !hasLineOfSight(target)) return false;
         Vec3 aim = target.position().add(targetStep.x * 5, 0, targetStep.z * 5);
         Vec3 dir = aim.subtract(position()).multiply(1, 0, 1);
         if (dir.lengthSqr() < 0.01D) return true;
         dir = dir.normalize();
-        for (int i = 1; i <= 2; i++) {
-            // Впереди яма, вода или стена: пусть решает обычный поиск пути
-            BlockPos step = BlockPos.containing(getX() + dir.x * i, getY() + 0.1D, getZ() + dir.z * i);
-            if (!isFree(level, step) || !isFree(level, step.above()) || !isFree(level, step.above(2))) return false;
-            if (!level.getBlockState(step.below()).isFaceSturdy(level, step.below(), Direction.UP)) return false;
+        double floor = getY();
+        for (int i = 1; i <= 3; i++) {
+            // Впереди яма, вода или стена: пусть решает обычный поиск пути. Ступенька вверх или вниз не помеха
+            BlockPos step = BlockPos.containing(getX() + dir.x * i, floor + 1.1D, getZ() + dir.z * i);
+            int down = 0;
+            while (down < 4 && !level.getBlockState(step.below()).isFaceSturdy(level, step.below(), Direction.UP)) {
+                step = step.below();
+                down++;
+            }
+            if (down == 4 || !isFree(level, step) || !isFree(level, step.above()) || !isFree(level, step.above(2))) return false;
+            floor = step.getY();
         }
         getMoveControl().setWantedPosition(aim.x, target.getY(), aim.z, 1.0D);
         return true;
@@ -694,11 +735,11 @@ public class BetsyEntity extends Monster {
     /** Прыжок на расправленных перепонках. */
     private void tryLeap(Player target) {
         float dist = distanceTo(target);
-        if (leapCooldown > 0 || silence > 5 || !onGround() || dist < 5 || dist > 12 || !hasLineOfSight(target)) return;
+        if (leapCooldown > 0 || silence > 5 || !onGround() || dist < 6 || dist > 12 || Math.abs(target.getY() - getY()) > 1.1D || !hasLineOfSight(target)) return;
         Vec3 to = target.position().subtract(position()).multiply(1, 0, 1).normalize();
-        setDeltaMovement(to.x * 0.95D, 0.42D, to.z * 0.95D);
+        setDeltaMovement(to.x * 1.05D, 0.34D, to.z * 1.05D);
         hasImpulse = true;
-        leapCooldown = isSecondForm() ? 90 : 140;
+        leapCooldown = isSecondForm() ? 110 : 140;
         playSound(ModSounds.FLAP.get(), 2.0F, 1.0F);
     }
 
@@ -754,6 +795,7 @@ public class BetsyEntity extends Monster {
     private void faceTarget(Player target) {
         double dx = target.getX() - getX(), dz = target.getZ() - getZ();
         float yaw = (float) (Math.atan2(dz, dx) * 180.0D / Math.PI) - 90.0F;
+        yaw = Mth.approachDegrees(getYRot(), yaw, 30.0F); // поворачивается, а не перескакивает
         setYRot(yaw);
         yBodyRot = yaw;
         yHeadRot = yaw;
