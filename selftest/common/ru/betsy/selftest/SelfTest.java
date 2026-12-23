@@ -297,7 +297,7 @@ public class SelfTest {
             if (steps == null) {
                 w.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, s); w.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, s);
                 w.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, s);
-                ox = Math.floor(p.getX()) + .5; oz = Math.floor(p.getZ()) + .5; gy = p.getBlockY(); build(); log("world ready y=" + gy);
+                ox = Math.floor(p.getX()) + .5; oz = Math.floor(p.getZ()) + .5; gy = p.getBlockY(); steps = Film.build(); log("world ready y=" + gy);
             }
             if (warm % 5 == 0) w.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(100), m -> !(m instanceof BetsyEntity)).forEach(net.minecraft.world.entity.Mob::discard);
             float lost = 20 - p.getHealth(); if (lost > 1) { hits++; lastDmg = lost; p.setHealth(20); }

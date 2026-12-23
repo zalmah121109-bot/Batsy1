@@ -16,6 +16,8 @@ public class Glue {
     @SubscribeEvent
     public static void client(ClientTickEvent.Post e) { SelfTest.clientTick(Glue::create); }
     @SubscribeEvent
+    public static void frame(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) { Film.frame(e.getPartialTick().getGameTimeDeltaPartialTick(false)); }
+    @SubscribeEvent
     public static void server(ServerTickEvent.Post e) { SelfTest.serverTick(e.getServer()); }
     static void create(LevelSettings s) {
         Minecraft mc = Minecraft.getInstance();
