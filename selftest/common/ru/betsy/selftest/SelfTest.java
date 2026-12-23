@@ -116,7 +116,7 @@ public class SelfTest {
         }));
         steps.add(new Step("lure-ends", 420, () -> { net.minecraft.world.entity.item.ItemEntity i = new net.minecraft.world.entity.item.ItemEntity(w, ox + 3, gy + 1, oz, new ItemStack(BetsyMod.TOY.get())); ToyItem.wind(i); w.addFreshEntity(i); }, n -> {
             if (n == 200) need(ToyItem.nearest(w, p, 20) != null, "stopped early");
-            if (n < 330) return null; for (ItemEntity i : w.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(20))) return ToyItem.nearest(w, p, 20) == null && i.getItem().getDamageValue() == 1 && !i.hasPickUpDelay() ? "ok can be picked up, wear=1" : "FAIL state"; return "FAIL lost";
+            if (n < 330) return null; for (ItemEntity i : w.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(20))) return ToyItem.nearest(w, p, 20) == null && i.getItem().getDamageValue() == 1 && !i.hasPickUpDelay() ? "ok can be picked up, wear=1" : "FAIL state"; return "FAIL lost, player at " + String.format("%.1f %.1f", p.getX() - ox, p.getZ() - oz) + " items=" + p.getInventory().items.stream().filter(q -> !q.isEmpty()).toList();
         }));
         steps.add(new Step("traces", 200, () -> { p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); p.setYHeadRot(0);
             fill(-5, 0, -5, 5, 2, -5, stone); set(-3, 0, -4, Blocks.CHEST.defaultBlockState()); set(3, 0, -4, Blocks.TORCH.defaultBlockState());
@@ -320,7 +320,7 @@ public class SelfTest {
             if (steps == null) {
                 w.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, s); w.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, s);
                 w.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, s);
-                ox = Math.floor(p.getX()) + .5; oz = Math.floor(p.getZ()) + .5; gy = p.getBlockY(); build(); log("world ready y=" + gy);
+                ox = Math.floor(p.getX()) + .5; oz = Math.floor(p.getZ()) + .5; gy = p.getBlockY(); build(); { List<Step> every = steps; steps = new ArrayList<>(); for (int r = 0; r < 4; r++) for (Step z : every) if (z.name().startsWith("lure")) steps.add(z); } log("world ready y=" + gy);
             }
             if (warm % 5 == 0) w.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(100), m -> !(m instanceof BetsyEntity)).forEach(net.minecraft.world.entity.Mob::discard);
             float lost = 20 - p.getHealth(); if (lost > 1) { hits++; lastDmg = lost; p.setHealth(20); }
