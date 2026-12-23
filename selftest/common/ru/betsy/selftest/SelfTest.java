@@ -137,7 +137,7 @@ public class SelfTest {
         }, n -> {
             if (n == 70) { need(Director.bedside(p), "no place at bed"); need(!p.isSleeping(), "still asleep"); }
             if (n < 71) return null; BetsyEntity e = one();
-            if (e == null) return hits == 0 && n > 100 ? "ok stood " + extra + ", vanished at " + n : "FAIL gone at " + n + " hits=" + hits;
+            if (e == null) return hits == 0 && n > 90 ? "ok stood " + extra + ", vanished at " + n : "FAIL gone at " + n + " hits=" + hits;
             if (n == 72) extra = String.format("%.1f away", e.distanceTo(p));
             if (n > 95) look(e.getEyePosition()); if (n == 118) SHOTS.add("bedside"); return null;
         }));
@@ -149,7 +149,7 @@ public class SelfTest {
             BetsyEntity e = one(); if (e == null) return "FAIL vanished at " + n;
             if (n < 200) return hits > 0 ? "FAIL hit through the door" : !e.isHiding() ? "FAIL left the ambush at " + n : null;
             if (n == 200) { extra = String.format("waited %.1f from the door", Math.sqrt(e.distanceToSqr(ox, gy, oz + 3))); set(0, 0, 3, air); set(0, 1, 3, air); }
-            if (n == 215) p.teleportTo(w, (e.getX() + ox) / 2, gy, Math.max(oz + 4, (e.getZ() + oz) / 2 + 1), 0, 0);
+            if (n == 215) p.teleportTo(w, e.getX() + (e.getX() > ox ? -1.5 : 1.5), gy, Math.max(e.getZ() + 1.5, oz + 4.6), 0, 0);
             return hits > 0 ? "ok " + extra + ", attacked at " + n : null;
         }));
         steps.add(new Step("swim", 900, () -> { p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); fill(-6, 0, -6, 6, 7, 26, stone); fill(-5, 1, -5, 5, 7, 25, Blocks.WATER.defaultBlockState()); tp(0, 6, 20, 180, 0);

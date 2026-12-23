@@ -57,6 +57,7 @@ public class BetsyEntity extends Monster {
     private final Set<String> learned = new HashSet<>();
     private boolean patient;
     private boolean charging;
+    private int leapTicks;
     private boolean scared;
     private int stunned;
 
@@ -328,6 +329,7 @@ public class BetsyEntity extends Monster {
         life++;
         if (hitCooldown > 0) hitCooldown--;
         if (leapCooldown > 0) leapCooldown--;
+        if (leapTicks > 0) leapTicks--;
 
         Player target = findVictim(level);
         if (target == null || !target.isAlive() || target.isSpectator() || distanceTo(target) > 80) {
@@ -545,6 +547,7 @@ public class BetsyEntity extends Monster {
             }
             return;
         }
+        keepPace();
         if (silence < 100 && chargeAt(level, target)) {
             getNavigation().stop();
         } else if (life % 6 == 0) {
@@ -718,6 +721,16 @@ public class BetsyEntity extends Monster {
         return distanceTo(target) < range;
     }
 
+    /** На спуске не парит над ступеньками, а прижимается к земле и не теряет скорости. */
+    private void keepPace() {
+        if (onGround() || isInWater() || leapTicks > 0) return;
+        Vec3 v = getDeltaMovement();
+        double speed = v.horizontalDistance();
+        if (speed < 0.05D || horizontalCollision) return;
+        double k = Math.max(1.0D, 0.36D / speed);
+        setDeltaMovement(v.x * k, Math.min(v.y, -0.5D), v.z * k);
+    }
+
     /** Вблизи бежит прямо на игрока и чуть впереди него, а не по его следам. Ступеньки не мешают. */
     private boolean chargeAt(ServerLevel level, Player target) {
         Vec3 aim = silence == 0 ? target.position().add(targetStep.x * 5, 0, targetStep.z * 5) : heard;
@@ -756,6 +769,7 @@ public class BetsyEntity extends Monster {
         Vec3 to = target.position().subtract(position()).multiply(1, 0, 1).normalize();
         setDeltaMovement(to.x * 1.05D, 0.34D, to.z * 1.05D);
         hasImpulse = true;
+        leapTicks = 16;
         leapCooldown = isSecondForm() ? 110 : 140;
         playSound(ModSounds.FLAP.get(), 2.0F, 1.0F);
     }
