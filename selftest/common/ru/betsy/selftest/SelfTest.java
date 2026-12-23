@@ -251,18 +251,18 @@ public class SelfTest {
         for (boolean run : new boolean[]{false, true}) steps.add(new Step(run ? "hill-chase" : "hill-look", 700, () -> {
             p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000));
             for (int z = -16; z <= 74; z++) { int h = hill(z); if (h > 0) fill(-5, 0, z, 5, h - 1, z, stone); }
-            put(0, -14); BetsyEntity e = one(); if (e != null) e.moveTo(ox, gy + hill(-14), oz - 14, 0, 0); tp(0, hill(0), 0, 180, 0); last = null; air = back = flips = cnt = 0; dist0 = 0; lookErr = 0;
+            put(0, -14); BetsyEntity e = one(); if (e != null) e.moveTo(ox, gy + hill(-14), oz - 14, 0, 0); tp(0, hill(0), 0, 180, 0); last = null; airT = back = flips = cnt = 0; dist0 = 0; lookErr = 0;
         }, n -> {
             BetsyEntity e = one(); if (e == null) return "FAIL gone at " + n;
             double z = run ? Math.max(0, n - 40) * 5.612 / 20 : 0, x = run ? 0 : 0;
             if (run) p.teleportTo(w, ox + x, gy + hill((int) Math.floor(z + .5)), oz + z, 180, 8);
             if (n % 2 == 0) look(e.getEyePosition());
-            if (last != null && n > 44) { cnt++; double dz = e.getZ() - last.z; dist0 += dz; if (!e.onGround()) air++; if (dz < -0.05) back++; if (Math.abs(net.minecraft.util.Mth.wrapDegrees(e.getYRot() - yaw0)) > 60) flips++;
+            if (last != null && n > 44) { cnt++; double dz = e.getZ() - last.z; dist0 += dz; if (!e.onGround()) airT++; if (dz < -0.05) back++; if (Math.abs(net.minecraft.util.Mth.wrapDegrees(e.getYRot() - yaw0)) > 60) flips++;
                 double want = Math.toDegrees(Math.atan2(p.getZ() - e.getZ(), p.getX() - e.getX())) - 90; lookErr += Math.abs(net.minecraft.util.Mth.wrapDegrees((float) want - e.getYHeadRot())); }
             last = e.position(); yaw0 = e.getYRot();
             if (n > 46 && n < 120 && n % 5 == 0) SHOTS.add((run ? "chase-" : "hill-") + n);
             if (hits == 0) return null;
-            String s = String.format("hit at %d, %.1f blocks/s forward, airborne %d of %d ticks, back %d, sharp turns %d, head error %.0f deg", n, dist0 * 20 / Math.max(1, cnt), air, cnt, back, flips, lookErr / Math.max(1, cnt));
+            String s = String.format("hit at %d, %.1f blocks/s forward, airborne %d of %d ticks, back %d, sharp turns %d, head error %.0f deg", n, dist0 * 20 / Math.max(1, cnt), airT, cnt, back, flips, lookErr / Math.max(1, cnt));
             return (back > 3 || flips > 3 || cnt > 0 && lookErr / cnt > 25 ? "FAIL " : "ok ") + s;
         }));
         steps.add(new Step("strafe", 400, () -> { p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); put(0, 16); BetsyEntity e = one(); }, n -> {
@@ -281,7 +281,7 @@ public class SelfTest {
         }));
         steps.add(new Step("director", 900, () -> Director.setStage(p, 3), n -> all().isEmpty() ? null : "ok spawned by itself at " + n));
     }
-    static int sc, tr, air, back, flips, cnt; static double dist0, lookErr; static float yaw0;
+    static int sc, tr, airT, back, flips, cnt; static double dist0, lookErr; static float yaw0;
     static int hill(int z) { int k = Math.floorMod(z, 24); return 1 + (k < 12 ? k / 2 : (23 - k) / 2); }
     static Vec3 toyPos() { ItemEntity i = ToyItem.nearest(w, p, 40); return i == null ? p.getEyePosition().add(0, 0, 1) : i.position(); }
     static int toys() { return ToyItem.nearest(w, p, 40) == null ? 0 : 1; }
