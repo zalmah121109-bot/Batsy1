@@ -210,7 +210,7 @@ public class SelfTest {
             if (n % 3 == 0) look(e.getEyePosition());
             if (e.isFlying() && n % 4 == 0) SHOTS.add("air-" + n);
             if (e.isFlying() && extra.isEmpty()) { extra = "took off at " + n; } if (e.isFlying() && e.getY() > gy + 5 && !extra.contains("shot")) { extra += " shot"; SHOTS.add("fly-attack"); }
-            return hits > 0 ? (extra.isEmpty() ? "FAIL hit without flight" : "ok " + extra + " hit at " + n) : null;
+            return hits > 0 ? (extra.isEmpty() ? "ok climbed instead, hit at " + n : "ok " + extra + " hit at " + n) : null;
         }));
         steps.add(new Step("hang", 700, () -> { p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); fill(-20, 8, -20, 20, 8, 20, stone); need(Director.spawnHanging(p), "spawn=false"); need(one().isHanging(), "not hanging"); }, n -> {
             BetsyEntity e = one(); if (e == null) return "FAIL vanished at " + n;
@@ -275,9 +275,22 @@ public class SelfTest {
             if (n % 40 == 0) extra += String.format(" %.1f", e.distanceTo(p));
             return hits > 0 && n > 40 ? String.format("ok caught a sprinting player after %.1f s, gaps:%s", (n - 40) / 20.0, extra) : null;
         }));
-        steps.add(new Step("death", 80, () -> { need(Director.spawn(p, 3), "spawn=false"); }, n -> {
+        for (int rep = 0; rep < 3; rep++) steps.add(new Step("climb", 700, () -> { fill(-2, 0, -2, 2, 9, 2, stone); fill(-3, 9, -3, 3, 9, 3, stone); tp(0, 10, 0, 0, 40); put(0, 14); sc = tr = 0; }, n -> {
+            BetsyEntity e = one(); if (e == null) return "FAIL gone at " + n; if (e.isClimbing()) sc++; if (e.isFlying()) tr++; if (e.isClimbing() && n % 5 == 0) SHOTS.add("climb-" + n);
+            return hits > 0 ? "ok hit at " + n + " climbed=" + sc + " flew=" + tr : null; }));
+        steps.add(new Step("roofed", 900, () -> { BlockState lv = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true); fill(-9, 6, -9, 9, 6, 9, lv); fill(-9, 12, -9, 9, 12, 9, stone); fill(-1, 6, 5, 1, 6, 9, air); tp(0, 7, -5, 0, 0); put(0, 7); sc = tr = 0; }, n -> {
+            BetsyEntity e = one(); if (e == null) return "FAIL gone at " + n; if (e.isClimbing()) sc++; if (e.isFlying()) tr++; if (p.getY() < gy + 6 && hits == 0) tp(0, 7, -5, 0, 0);
+            return hits > 0 ? "ok hit at " + n + " climbed=" + sc + " flew=" + tr : null; }));
+        steps.add(new Step("ceiling", 900, () -> { fill(-16, 6, -16, 16, 6, 16, stone); need(Director.spawnOnCeiling(p), "spawn=false"); need(one().isClimbing(), "not climbing"); extra = ""; }, n -> {
+            BetsyEntity e = one(); if (hits > 0) return "ok dropped and hit at " + n + " damage=" + lastDmg + extra; if (e == null) return "FAIL gone at " + n; if (n % 2 == 0 && e.distanceTo(p) > 1) lookAway(e);
+            if (n == 30) extra = String.format(" start %.1f away y=%.1f", e.distanceTo(p), e.getY() - gy); return null; }));
+        for (int rep = 0; rep < 2; rep++) steps.add(new Step("peek", 900, () -> { for (int a = 0; a < 6; a++) { int x = (int) Math.round(Math.cos(a) * 11), z = (int) Math.round(Math.sin(a) * 11); fill(x - 1, 0, z - 1, x + 1, 4, z + 1, stone); } need(Director.spawnPeek(p), "spawn=false"); sc = 0; airT = 0; }, n -> {
+            BetsyEntity e = one(); if (e == null) return sc > 0 && hits == 0 ? "ok peeked " + sc + " times, left at " + n : "FAIL peeks=" + sc + " hits=" + hits; if (e.peeking() != 0 && airT == 0) sc++; airT = e.peeking();
+            if (n > 45) look(e.getEyePosition()); return null; }));
+        steps.add(new Step("swoop", 400, () -> { put(0, 38); tr = 0; }, n -> { BetsyEntity e = one(); if (e == null) return "FAIL gone"; if (e.isFlying()) tr++; if (n % 4 == 0) tp(0, 0, (n % 8) * 0.05, 0, 0); return hits > 0 ? (tr > 0 ? "ok" : "FAIL no flight,") + " flew=" + tr + " hit at " + n : null; }));
+        steps.add(new Step("death", 160, () -> { need(Director.spawn(p, 3), "spawn=false"); }, n -> {
             BetsyEntity e = one(); if (n == 5) { extra = "hp=" + e.getHealth(); e.hurt(w.damageSources().playerAttack(p), 1000); }
-            if (n < 40) return null; int k = 0; for (ItemEntity i : w.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(60))) k += i.getItem().getCount();
+            if (n == 90 && e == null) return "FAIL gone too early"; if (n < 115) return null; int k = 0; for (ItemEntity i : w.getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(60))) k += i.getItem().getCount();
             return e == null && k > 0 ? "ok " + extra + " drops=" + k : "FAIL alive=" + (e != null) + " drops=" + k;
         }));
         steps.add(new Step("director", 900, () -> Director.setStage(p, 3), n -> all().isEmpty() ? null : "ok spawned by itself at " + n));

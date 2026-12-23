@@ -24,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -86,7 +87,7 @@ public final class Director {
         if (cd <= 0) {
             // На поздних стадиях он иногда снова просто следит
             int act = stage > 1 && r.nextInt(3) == 0 ? stage - 1 : stage;
-            boolean came = stage > 1 && Memory.knowsShelter(p) && r.nextInt(2) == 0 && spawnAtDoor(p) || level.isNight() && r.nextInt(2) == 0 && spawnInTree(p) || act > 1 && r.nextInt(5) < 2 && spawnHanging(p) || spawn(p, act);
+            boolean came = stage > 1 && Memory.knowsShelter(p) && r.nextInt(2) == 0 && spawnAtDoor(p) || level.isNight() && r.nextInt(2) == 0 && spawnInTree(p) || act > 1 && r.nextInt(5) < 2 && spawnHanging(p) || act > 1 && r.nextInt(2) == 0 && spawnOnCeiling(p) || r.nextInt(act == 1 ? 2 : 4) == 0 && spawnPeek(p) || spawn(p, act);
             // Низкий гул: он где-то рядом
             if (came && !(level.getEntity(ACTIVE.get(p.getUUID())) instanceof BetsyEntity b && b.isHiding())) whisper(p, ModSounds.DRONE.get(), p.position(), 0.5F, 0.85F);
             cd = came ? 90 + r.nextInt(150) : 5;
@@ -192,6 +193,78 @@ public final class Director {
         if (!level.addFreshEntity(e)) return false;
         ACTIVE.put(p.getUUID(), e.getUUID());
         return true;
+    }
+
+    /** Клетка под потолком над головой, если до него от 3 до 9 блоков. */
+    static BlockPos ceilingOver(ServerLevel level, BlockPos pos) {
+        for (int h = 0; h < 10; h++) {
+            BlockPos at = pos.above(h);
+            if (h > 0 && !Crawl.free(level, at)) return null;
+            if (h >= 3 && Crawl.solid(level, at.above())) return at;
+        }
+        return null;
+    }
+
+    /** В пещере ползёт к игроку по потолку. */
+    public static boolean spawnOnCeiling(ServerPlayer p) {
+        ServerLevel level = p.serverLevel();
+        BlockPos goal = ceilingOver(level, p.blockPosition());
+        if (goal == null) return false;
+        RandomSource r = p.getRandom();
+        for (int i = 0, paths = 0; i < 80 && paths < 6; i++) {
+            double angle = r.nextDouble() * Math.PI * 2, dist = 9 + r.nextInt(10);
+            BlockPos start = ceilingOver(level, BlockPos.containing(p.getX() + Math.cos(angle) * dist, p.getY(), p.getZ() + Math.sin(angle) * dist));
+            if (start == null || inView(p, start)) continue;
+            paths++;
+            var path = Crawl.path(level, new Crawl.Spot(start, Direction.UP), goal, s -> s.face() == Direction.UP && s.pos().distSqr(goal) <= 1.1D, true, 30);
+            if (path == null) continue;
+            BetsyEntity e = Platform.entityType().create(level);
+            if (e == null) return false;
+            e.moveTo(start.getX() + 0.5D, start.getY(), start.getZ() + 0.5D, 0.0F, 0.0F);
+            e.crawl(p, path, goal);
+            if (!level.addFreshEntity(e)) return false;
+            ACTIVE.put(p.getUUID(), e.getUUID());
+            return true;
+        }
+        return false;
+    }
+
+    /** Ставит её за угол или толстый ствол так, чтобы видно было только высунутую голову. */
+    public static boolean spawnPeek(ServerPlayer p) {
+        ServerLevel level = p.serverLevel();
+        RandomSource r = p.getRandom();
+        Vec3 eye = p.getEyePosition();
+        for (int i = 0; i < 160; i++) {
+            double angle = r.nextDouble() * Math.PI * 2, dist = 7 + r.nextInt(13);
+            BlockPos pos = BlockPos.containing(p.getX() + Math.cos(angle) * dist, p.getY() + 3, p.getZ() + Math.sin(angle) * dist);
+            if (!level.isLoaded(pos)) continue;
+            for (int k = 0; k < 8 && free(level, pos.below()); k++) pos = pos.below();
+            BlockPos under = pos.below();
+            if (!level.getBlockState(under).isFaceSturdy(level, under, Direction.UP) || BetsyEntity.inSun(level, pos.above(2))) continue;
+            Vec3 to = eye.subtract(Vec3.atBottomCenterOf(pos)).multiply(1, 0, 1).normalize();
+            int first = r.nextBoolean() ? 1 : -1;
+            for (int side : new int[]{first, -first}) {
+                Vec3 out = new Vec3(-to.z * side, 0, to.x * side);
+                for (double t = -0.4D; t <= 0.45D; t += 0.1D) {
+                    Vec3 at = Vec3.atBottomCenterOf(pos).add(out.scale(t));
+                    if (!level.noCollision(new AABB(at.x - 0.45D, at.y + 0.01D, at.z - 0.45D, at.x + 0.45D, at.y + 2.9D, at.z + 0.45D))) continue;
+                    if (sees(level, p, at.add(out.scale(0.4D)).add(0, 0.7D, 0)) || sees(level, p, at.add(out.scale(0.4D)).add(0, 2.4D, 0)) || sees(level, p, at.subtract(out.scale(0.5D)).add(0, 1.6D, 0))) continue;
+                    if (!sees(level, p, at.add(out.scale(0.95D)).add(0, 2.0D, 0)) || !level.noCollision(new AABB(at.add(out.scale(0.95D)).add(0, 2.0D, 0), at.add(out.scale(0.95D)).add(0, 2.0D, 0)).inflate(0.3D))) continue;
+                    BetsyEntity e = Platform.entityType().create(level);
+                    if (e == null) return false;
+                    e.moveTo(at.x, at.y, at.z, 0.0F, 0.0F);
+                    e.peek(p, side, out);
+                    if (!level.addFreshEntity(e)) return false;
+                    ACTIVE.put(p.getUUID(), e.getUUID());
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean sees(ServerLevel level, ServerPlayer p, Vec3 point) {
+        return level.clip(new ClipContext(p.getEyePosition(), point, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, p)).getType() == HitResult.Type.MISS;
     }
 
     /** Подвешивает его под потолком пещеры недалеко от игрока. */

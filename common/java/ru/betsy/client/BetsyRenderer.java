@@ -31,6 +31,7 @@ public class BetsyRenderer extends MobRenderer<BetsyEntity, BetsyModel> {
             @Override
             public void render(PoseStack pose, MultiBufferSource buffers, int light, BetsyEntity entity, float swing,
                                float amount, float partial, float age, float headYaw, float headPitch) {
+                if (!entity.eyeLit()) return;
                 // В засаде светится только глаз, трещины и жар в груди гаснут
                 RenderType type = entity.isSecondForm() ? SWAMP_EYE : stealth(entity, partial) > 0.5F ? EYE : GLOW;
                 ClientSetup.drawGlow(getParentModel(), pose, buffers.getBuffer(type));
