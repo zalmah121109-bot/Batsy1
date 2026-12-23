@@ -13,8 +13,9 @@ import org.joml.Vector3f;
 import ru.betsy.BetsyEntity;
 
 public class BetsyModel extends HierarchicalModel<BetsyEntity> {
-    /** Перепонка рисуется одной стороной: вторая лежала бы в той же плоскости. */
+    /** Плоские детали рисуются одной стороной: вторая лежала бы в той же плоскости и рябила. */
     static final java.util.Set<net.minecraft.core.Direction> SHEET = java.util.EnumSet.of(net.minecraft.core.Direction.WEST);
+    static final java.util.Set<net.minecraft.core.Direction> FLAT = java.util.EnumSet.of(net.minecraft.core.Direction.NORTH);
     private final ModelPart pupil;
     /** Полосы перепонок от кости к краю. */
     private final ModelPart[] sheets;
@@ -82,13 +83,13 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
                 PartPose.offsetAndRotation(0.0F, 1.0F, 0.0F, 0.34F, 0.0F, 0.0F));
         PartDefinition key = body.addOrReplaceChild("key", CubeListBuilder.create()
                 .texOffs(30, 68).addBox(-0.5F, -0.5F, 0.0F, 1.0F, 1.0F, 4.0F)
-                .texOffs(40, 68).addBox(-3.5F, -2.5F, 4.0F, 7.0F, 5.0F, 0.0F),
+                .texOffs(40, 68).addBox(-3.5F, -2.5F, 4.0F, 7.0F, 5.0F, 0.0F, FLAT),
                 PartPose.offsetAndRotation(0.0F, -11.0F, 3.0F, 0.0F, 0.0F, 0.0F));
         PartDefinition coil = body.addOrReplaceChild("coil", CubeListBuilder.create()
-                .texOffs(36, 60).addBox(0.0F, 0.0F, 0.0F, 1.0F, 7.0F, 0.0F),
+                .texOffs(36, 60).addBox(0.0F, 0.0F, 0.0F, 1.0F, 7.0F, 0.0F, FLAT),
                 PartPose.offsetAndRotation(-2.0F, -7.0F, -1.0F, 0.3F, 0.0F, 0.3F));
         PartDefinition coil2 = body.addOrReplaceChild("coil2", CubeListBuilder.create()
-                .texOffs(36, 60).addBox(0.0F, 0.0F, 0.0F, 1.0F, 7.0F, 0.0F),
+                .texOffs(36, 60).addBox(0.0F, 0.0F, 0.0F, 1.0F, 7.0F, 0.0F, FLAT),
                 PartPose.offsetAndRotation(2.0F, -7.0F, -1.0F, -0.2F, 0.6F, -0.3F));
         PartDefinition head = body.addOrReplaceChild("head", CubeListBuilder.create()
                 .texOffs(38, 60).addBox(-1.5F, -3.0F, -1.5F, 3.0F, 4.0F, 3.0F)
@@ -100,8 +101,8 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
                 .texOffs(64, 60).addBox(3.0F, -10.0F, -1.5F, 1.0F, 4.0F, 3.0F)
                 .texOffs(64, 51).addBox(-3.0F, -4.0F, -6.8F, 6.0F, 1.0F, 7.0F)
                 .texOffs(0, 41).addBox(-3.0F, -3.2F, -7.1F, 6.0F, 4.0F, 6.0F)
-                .texOffs(88, 74).addBox(-3.8F, -9.4F, -4.15F, 3.0F, 3.0F, 0.0F)
-                .texOffs(94, 74).addBox(0.8F, -9.4F, -4.15F, 3.0F, 3.0F, 0.0F),
+                .texOffs(88, 74).addBox(-3.8F, -9.4F, -4.15F, 3.0F, 3.0F, 0.0F, FLAT)
+                .texOffs(94, 74).addBox(0.8F, -9.4F, -4.15F, 3.0F, 3.0F, 0.0F, FLAT),
                 PartPose.offsetAndRotation(0.0F, -16.0F, -2.0F, -0.28F, 0.0F, 0.0F));
         PartDefinition brow_l = head.addOrReplaceChild("brow_l", CubeListBuilder.create()
                 .texOffs(100, 74).addBox(-2.0F, -1.0F, -1.0F, 4.0F, 1.0F, 2.0F),
@@ -124,13 +125,13 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
                 .texOffs(80, 41).addBox(-0.6F, -3.0F, -6.7F, 3.0F, 3.0F, 6.0F),
                 PartPose.offsetAndRotation(-3.0F, 0.0F, -0.5F, 0.0F, 0.0F, 0.0F));
         PartDefinition mane = body.addOrReplaceChild("mane", CubeListBuilder.create()
-                .texOffs(24, 28).addBox(-6.0F, 0.0F, 0.0F, 12.0F, 13.0F, 0.0F),
+                .texOffs(24, 28).addBox(-6.0F, 0.0F, 0.0F, 12.0F, 13.0F, 0.0F, FLAT),
                 PartPose.offsetAndRotation(0.0F, -16.0F, 2.6F, 0.3F, 0.0F, 0.0F));
         PartDefinition mane2 = body.addOrReplaceChild("mane2", CubeListBuilder.create()
-                .texOffs(98, 41).addBox(-5.0F, 0.0F, 0.0F, 10.0F, 9.0F, 0.0F),
+                .texOffs(98, 41).addBox(-5.0F, 0.0F, 0.0F, 10.0F, 9.0F, 0.0F, FLAT),
                 PartPose.offsetAndRotation(0.0F, -15.5F, 3.4F, 0.62F, 0.0F, 0.0F));
         PartDefinition drip = body.addOrReplaceChild("drip", CubeListBuilder.create()
-                .texOffs(0, 51).addBox(-3.0F, 0.0F, 0.0F, 6.0F, 9.0F, 0.0F),
+                .texOffs(0, 51).addBox(-3.0F, 0.0F, 0.0F, 6.0F, 9.0F, 0.0F, FLAT),
                 PartPose.offsetAndRotation(0.0F, -8.0F, -2.6F, -0.1F, 0.0F, 0.0F));
         PartDefinition spines = body.addOrReplaceChild("spines", CubeListBuilder.create()
                 .texOffs(30, 74).addBox(-0.5F, -16.4F, 3.0F, 1.0F, 1.0F, 3.0F)
@@ -141,13 +142,13 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
                 PartPose.offsetAndRotation(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F));
         PartDefinition ear_l = head.addOrReplaceChild("ear_l", CubeListBuilder.create()
                 .texOffs(82, 68).addBox(-1.5F, -2.0F, -0.5F, 3.0F, 3.0F, 2.0F)
-                .texOffs(42, 0).addBox(-5.0F, -17.0F, 0.5F, 14.0F, 17.0F, 0.0F)
-                .texOffs(120, 60).addBox(-2.0F, -6.0F, -0.6F, 4.0F, 6.0F, 0.0F),
+                .texOffs(42, 0).addBox(-5.0F, -17.0F, 0.5F, 14.0F, 17.0F, 0.0F, FLAT)
+                .texOffs(120, 60).addBox(-2.0F, -6.0F, -0.6F, 4.0F, 6.0F, 0.0F, FLAT),
                 PartPose.offsetAndRotation(3.0F, -9.0F, -1.0F, -0.1F, -0.25F, 0.5F));
         PartDefinition ear_r = head.addOrReplaceChild("ear_r", CubeListBuilder.create()
                 .texOffs(82, 68).addBox(-1.5F, -2.0F, -0.5F, 3.0F, 3.0F, 2.0F)
-                .texOffs(70, 0).addBox(-9.0F, -17.0F, 0.5F, 14.0F, 17.0F, 0.0F)
-                .texOffs(120, 60).addBox(-2.0F, -6.0F, -0.6F, 4.0F, 6.0F, 0.0F),
+                .texOffs(70, 0).addBox(-9.0F, -17.0F, 0.5F, 14.0F, 17.0F, 0.0F, FLAT)
+                .texOffs(120, 60).addBox(-2.0F, -6.0F, -0.6F, 4.0F, 6.0F, 0.0F, FLAT),
                 PartPose.offsetAndRotation(-3.0F, -9.0F, -1.0F, 0.15F, 0.25F, -0.7F));
         PartDefinition arm_l = body.addOrReplaceChild("arm_l", CubeListBuilder.create()
                 .texOffs(110, 51).addBox(-2.0F, -2.5F, -2.5F, 4.0F, 3.0F, 5.0F)
@@ -183,29 +184,29 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
                 .texOffs(76, 74).addBox(-0.5F, 0.0F, -0.5F, 1.0F, 3.0F, 1.0F),
                 PartPose.offsetAndRotation(-1.3F, 1.8F, -0.6F, -0.2F, 0.0F, 0.16F));
         PartDefinition claw0_l = fing0_l.addOrReplaceChild("claw0_l", CubeListBuilder.create()
-                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F)
-                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F),
+                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F, FLAT)
+                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F, SHEET),
                 PartPose.offsetAndRotation(0.0F, 3.0F, 0.0F, 0.32F, 0.0F, 0.0F));
         PartDefinition fing1_l = hand_l.addOrReplaceChild("fing1_l", CubeListBuilder.create()
                 .texOffs(76, 74).addBox(-0.5F, 0.0F, -0.5F, 1.0F, 3.0F, 1.0F),
                 PartPose.offsetAndRotation(0.0F, 1.8F, -0.8F, -0.25F, 0.0F, 0.0F));
         PartDefinition claw1_l = fing1_l.addOrReplaceChild("claw1_l", CubeListBuilder.create()
-                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F)
-                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F),
+                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F, FLAT)
+                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F, SHEET),
                 PartPose.offsetAndRotation(0.0F, 3.0F, 0.0F, 0.4F, 0.0F, 0.0F));
         PartDefinition fing2_l = hand_l.addOrReplaceChild("fing2_l", CubeListBuilder.create()
                 .texOffs(76, 74).addBox(-0.5F, 0.0F, -0.5F, 1.0F, 3.0F, 1.0F),
                 PartPose.offsetAndRotation(1.3F, 1.8F, -0.6F, -0.2F, 0.0F, -0.16F));
         PartDefinition claw2_l = fing2_l.addOrReplaceChild("claw2_l", CubeListBuilder.create()
-                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F)
-                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F),
+                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F, FLAT)
+                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F, SHEET),
                 PartPose.offsetAndRotation(0.0F, 3.0F, 0.0F, 0.32F, 0.0F, 0.0F));
         PartDefinition fing3_l = hand_l.addOrReplaceChild("fing3_l", CubeListBuilder.create()
                 .texOffs(76, 74).addBox(-0.5F, 0.0F, -0.5F, 1.0F, 3.0F, 1.0F),
                 PartPose.offsetAndRotation(0.0F, 1.8F, 0.8F, 0.45F, 0.0F, 0.0F));
         PartDefinition claw3_l = fing3_l.addOrReplaceChild("claw3_l", CubeListBuilder.create()
-                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F)
-                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F),
+                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F, FLAT)
+                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F, SHEET),
                 PartPose.offsetAndRotation(0.0F, 3.0F, 0.0F, -0.72F, 0.0F, 0.0F));
         PartDefinition leg_l = root.addOrReplaceChild("leg_l", CubeListBuilder.create()
                 .texOffs(48, 28).addBox(-1.5F, 0.0F, -2.0F, 3.0F, 9.0F, 4.0F)
@@ -251,22 +252,22 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
                 .texOffs(76, 74).addBox(-0.5F, 0.0F, -0.5F, 1.0F, 3.0F, 1.0F),
                 PartPose.offsetAndRotation(-1.3F, 1.8F, -0.6F, -0.2F, 0.0F, 0.16F));
         PartDefinition claw0_r = fing0_r.addOrReplaceChild("claw0_r", CubeListBuilder.create()
-                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F)
-                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F),
+                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F, FLAT)
+                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F, SHEET),
                 PartPose.offsetAndRotation(0.0F, 3.0F, 0.0F, 0.32F, 0.0F, 0.0F));
         PartDefinition fing1_r = hand_r.addOrReplaceChild("fing1_r", CubeListBuilder.create()
                 .texOffs(76, 74).addBox(-0.5F, 0.0F, -0.5F, 1.0F, 3.0F, 1.0F),
                 PartPose.offsetAndRotation(0.0F, 1.8F, -0.8F, -0.25F, 0.0F, 0.0F));
         PartDefinition claw1_r = fing1_r.addOrReplaceChild("claw1_r", CubeListBuilder.create()
-                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F)
-                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F),
+                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F, FLAT)
+                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F, SHEET),
                 PartPose.offsetAndRotation(0.0F, 3.0F, 0.0F, 0.4F, 0.0F, 0.0F));
         PartDefinition fing2_r = hand_r.addOrReplaceChild("fing2_r", CubeListBuilder.create()
                 .texOffs(76, 74).addBox(-0.5F, 0.0F, -0.5F, 1.0F, 3.0F, 1.0F),
                 PartPose.offsetAndRotation(1.3F, 1.8F, -0.6F, -0.2F, 0.0F, -0.16F));
         PartDefinition claw2_r = fing2_r.addOrReplaceChild("claw2_r", CubeListBuilder.create()
-                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F)
-                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F),
+                .texOffs(100, 68).addBox(-0.5F, 0.0F, 0.0F, 1.0F, 5.0F, 0.0F, FLAT)
+                .texOffs(0, 68).addBox(0.0F, 0.0F, -0.5F, 0.0F, 5.0F, 1.0F, SHEET),
                 PartPose.offsetAndRotation(0.0F, 3.0F, 0.0F, 0.32F, 0.0F, 0.0F));
         PartDefinition leg_r = root.addOrReplaceChild("leg_r", CubeListBuilder.create()
                 .texOffs(48, 28).addBox(-1.5F, 0.0F, -2.0F, 3.0F, 9.0F, 4.0F)
@@ -551,7 +552,7 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         }
         Quaternionf turned = new Quaternionf().rotationZYX(head.zRot, head.yRot, head.xRot)
                 .slerp(parent.conjugate().mul(aim), (1.0F - hang) * (1.0F - Mth.clamp((dead - 24.0F) / 10.0F, 0.0F, 1.0F)));
-        Vector3f angles = turned.getEulerAnglesZYX(new Vector3f());
+        Vector3f angles = euler(turned);
         head.setRotation(angles.x, angles.y, angles.z);
         if (dead > 0.0F) fallApart(dead);
         sheetsAndEye(entity, partial, age, fp, flap, air, hang, run, ph);
@@ -573,6 +574,14 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         return new org.joml.Matrix3f(new Vector3f(side), y, z).getNormalizedRotation(new Quaternionf());
     }
 
+    /** Углы для ModelPart. Свой расчёт: библиотечный в версии игры врёт при поворотах больше 90 градусов. */
+    private static Vector3f euler(Quaternionf q) {
+        q.normalize();
+        return new Vector3f((float) Math.atan2(2.0F * (q.w * q.x + q.y * q.z), 1.0F - 2.0F * (q.x * q.x + q.y * q.y)),
+                (float) Math.asin(Mth.clamp(2.0F * (q.w * q.y - q.z * q.x), -1.0F, 1.0F)),
+                (float) Math.atan2(2.0F * (q.w * q.z + q.x * q.y), 1.0F - 2.0F * (q.y * q.y + q.z * q.z)));
+    }
+
     /** Кладёт корпус на стену или потолок. Возвращает поворот или null, если она на полу. */
     private Quaternionf cling(BetsyEntity entity, float partial) {
         Quaternionf world = entity.surface(partial);
@@ -588,7 +597,7 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         root.x = at.x;
         root.y = at.y + 24.0F;
         root.z = at.z;
-        Vector3f a = new Quaternionf(q).mul(new Quaternionf().rotationZYX(root.zRot, root.yRot, root.xRot)).getEulerAnglesZYX(new Vector3f());
+        Vector3f a = euler(new Quaternionf(q).mul(new Quaternionf().rotationZYX(root.zRot, root.yRot, root.xRot)));
         root.setRotation(a.x, a.y, a.z);
         return q;
     }
@@ -660,7 +669,7 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         Vector3f local = now.sub(from).rotate(back);
         part.setPos(local.x, local.y, local.z);
         Quaternionf turn = new Quaternionf(torso).mul(new Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot)).slerp(rest, Math.min(1.0F, t / land));
-        Vector3f a = back.mul(turn).getEulerAnglesZYX(new Vector3f());
+        Vector3f a = euler(back.mul(turn));
         part.setRotation(a.x, a.y, a.z);
     }
 
