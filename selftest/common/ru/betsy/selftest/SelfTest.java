@@ -86,14 +86,23 @@ public class SelfTest {
         steps.add(photo("stand", e -> {})); steps.add(photo("angry", e -> e.setAggressive(true)));
         steps.add(photo("hide", e -> e.setShiftKeyDown(true))); steps.add(photo("hang", e -> e.setNoGravity(true)));
         steps.add(photo("fly", e -> { e.setNoGravity(true); e.setAggressive(true); }));
-        for (int v = 0; v < 4; v++) steps.add(scare(v));
+        for (int v = 0; v < 8; v++) steps.add(scare(v));
+        steps.add(photo("2-stand", e -> e.setLeftHanded(true))); steps.add(photo("2-hide", e -> { e.setLeftHanded(true); e.setShiftKeyDown(true); }));
+        steps.add(photo("2-fly", e -> { e.setLeftHanded(true); e.setNoGravity(true); e.setAggressive(true); }));
+        steps.add(new Step("transform", 200, () -> { p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); put(0, 7); }, n -> {
+            BetsyEntity e = one(); if (e == null) return "FAIL gone";
+            if (n == 10 && e.isSecondForm()) return "FAIL changed too early";
+            if (n == 14 || n == 20 || n == 24 || n == 30 || n == 38) SHOTS.add("morph-" + n);
+            if (n == 39 && !e.isSecondForm()) return "FAIL did not change";
+            return hits > 0 ? "ok changed, then hit at " + n : null;
+        }));
         steps.add(new Step("commands", 5, () -> {
             for (String c : List.of("betsy stage 2", "betsy scare", "betsy spawn 1", "betsy stage 0")) w.getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(4), c);
             need(!all().isEmpty(), "spawn command made nothing");
         }, n -> "ok"));
         steps.add(new Step("watch", 260, () -> need(Director.spawn(p, 1), "spawn=false"), n -> {
             BetsyEntity e = one();
-            if (n < 60) { if (e == null) return "FAIL vanished early at " + n; if (n % 5 == 0) lookAway(e); return null; }
+            if (e != null && e.isSecondForm()) return "FAIL second form while watching"; if (n < 60) { if (e == null) return "FAIL vanished early at " + n; if (n % 5 == 0) lookAway(e); return null; }
             if (e == null) return "ok vanished under gaze at " + n;
             look(e.getEyePosition()); return null;
         }));

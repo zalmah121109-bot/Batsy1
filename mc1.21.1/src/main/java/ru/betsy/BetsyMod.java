@@ -49,6 +49,7 @@ public class BetsyMod {
         ModSounds.HEART = sound("heart");
         ModSounds.BREATH = sound("breath");
         ModSounds.DRONE = sound("drone");
+        ModSounds.MORPH = sound("morph");
         ENTITIES.register(bus);
         ITEMS.register(bus);
         SOUNDS.register(bus);

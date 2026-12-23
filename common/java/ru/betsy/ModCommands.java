@@ -36,7 +36,7 @@ public final class ModCommands {
                 }))
                 .then(Commands.literal("scare").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
-                    Platform.sendScare(p, p.getRandom().nextInt(4));
+                    Platform.sendScare(p, p.getRandom().nextInt(8));
                     return 1;
                 })));
     }

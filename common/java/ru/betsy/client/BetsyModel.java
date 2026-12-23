@@ -11,6 +11,8 @@ import net.minecraft.util.Mth;
 import ru.betsy.BetsyEntity;
 
 public class BetsyModel extends HierarchicalModel<BetsyEntity> {
+    /** Есть только у второй формы. */
+    private final ModelPart neck;
     private final ModelPart root, body, key, head, jaw, mand_l, mand_r, ear_l, ear_r, arm_l, web_l, fore_l, webf_l, hand_l, leg_l, shin_l, foot_l, arm_r, web_r, fore_r, hand_r, leg_r, shin_r, foot_r;
 
     public BetsyModel(ModelPart root) {
@@ -38,6 +40,7 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         leg_r = root.getChild("leg_r");
         shin_r = root.getChild("leg_r").getChild("shin_r");
         foot_r = root.getChild("leg_r").getChild("shin_r").getChild("foot_r");
+        neck = body.hasChild("neckb") ? body.getChild("neckb") : null;
     }
 
     public static LayerDefinition createLayer() {
@@ -466,6 +469,23 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         web_l.zScale = Mth.lerp(hang, web_l.zScale, 0.631F);
         web_r.zScale = Mth.lerp(hang, web_r.zScale, 0.631F);
         webf_l.zScale = Mth.lerp(hang, webf_l.zScale, 0.343F);
+
+        if (neck != null) {
+            // Вторая форма: шея вытягивается, челюсть отвисает, голова свёрнута набок
+            float grow = entity.pose(BetsyEntity.POSE_FORM, partial);
+            float upright = (1.0F - run) * (1.0F - air) * (1.0F - hide) * (1.0F - hang);
+            neck.yScale = Mth.lerp(grow, 0.25F, 1.0F);
+            head.y = Mth.lerp(grow, -17.5F, -24.0F);
+            jaw.xRot = 0.05F + jaw.xRot * 0.28F * grow;
+            jaw.zRot = 0.06F;
+            head.zRot += 0.36F * grow * (1.0F - air * 0.7F);
+            body.xRot += 0.28F * upright;
+            head.xRot -= 0.28F * upright;
+            // Судороги во время превращения
+            float spasm = grow * (1.0F - grow) * 4.0F;
+            root.zRot += Mth.sin(age * 2.9F) * 0.09F * spasm;
+            head.yRot += Mth.sin(age * 3.7F) * 0.5F * spasm;
+        }
 
         // Расколотая челюсть: чем шире пасть, тем дальше расходятся половины
         float split = Math.max(0.0F, jaw.xRot - 0.42F);

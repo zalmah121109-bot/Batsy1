@@ -68,7 +68,7 @@ public final class Director {
 
         RandomSource r = p.getRandom();
         if (r.nextInt(stage == 1 ? 90 : 60) == 0) mimic(p, r);
-        if (stage >= 2 && r.nextInt(stage == 2 ? 900 : 600) == 0) Platform.sendScare(p, r.nextInt(4));
+        if (stage >= 2 && r.nextInt(stage == 2 ? 900 : 600) == 0) Platform.sendScare(p, r.nextInt(stage == 3 ? 8 : 4));
 
         UUID active = ACTIVE.get(p.getUUID());
         if (active != null) {

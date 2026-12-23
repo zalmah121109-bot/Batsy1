@@ -86,6 +86,19 @@ public class BetsyEntity extends Monster {
         return isNoGravity() && !isAggressive();
     }
 
+    /** Болотная форма для погони. Используется готовый флаг моба «левша», он сам передаётся клиенту. */
+    public boolean isSecondForm() {
+        return isLeftHanded();
+    }
+
+    private void transform(ServerLevel level) {
+        if (isSecondForm()) return;
+        setLeftHanded(true);
+        playSound(ModSounds.MORPH.get(), 2.0F, 1.0F);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1.5D, getZ(), 30, 0.4D, 0.9D, 0.4D, 0.02D);
+        level.sendParticles(ParticleTypes.SPLASH, getX(), getY() + 1.5D, getZ(), 40, 0.4D, 0.9D, 0.4D, 0.1D);
+    }
+
     /** Летит к игроку, который забрался наверх. */
     public boolean isFlying() {
         return isNoGravity() && isAggressive();
@@ -142,9 +155,9 @@ public class BetsyEntity extends Monster {
     }
 
     // Плавные переходы между позами, считаются только на клиенте
-    public static final int POSE_HANG = 0, POSE_HIDE = 1, POSE_AIR = 2, POSE_FLAP = 3, POSE_ANGRY = 4, POSE_SPEED = 5;
-    private final float[] poseNow = new float[6];
-    private final float[] poseOld = new float[6];
+    public static final int POSE_HANG = 0, POSE_HIDE = 1, POSE_AIR = 2, POSE_FLAP = 3, POSE_ANGRY = 4, POSE_SPEED = 5, POSE_FORM = 6;
+    private final float[] poseNow = new float[7];
+    private final float[] poseOld = new float[7];
 
     public float pose(int i, float partial) {
         return Mth.lerp(partial, poseOld[i], poseNow[i]);
@@ -159,11 +172,12 @@ public class BetsyEntity extends Monster {
             flying || isAggressive() && !onGround() ? 1.0F : 0.0F,
             flying ? 1.0F : 0.0F,
             isAggressive() ? 1.0F : 0.0F,
-            (float) Math.min(1.0D, Math.sqrt(dx * dx + dz * dz) / 0.3D)
+            (float) Math.min(1.0D, Math.sqrt(dx * dx + dz * dz) / 0.3D),
+            isSecondForm() ? 1.0F : 0.0F
         };
         for (int i = 0; i < goal.length; i++) {
             // Только что появилась: сразу в нужной позе, без перехода
-            poseNow[i] = tickCount < 3 ? goal[i] : poseNow[i] + (goal[i] - poseNow[i]) * (i == POSE_SPEED ? 0.15F : 0.3F);
+            poseNow[i] = tickCount < 3 ? goal[i] : poseNow[i] + (goal[i] - poseNow[i]) * (i == POSE_SPEED ? 0.15F : i == POSE_FORM ? 0.12F : 0.3F);
             if (Math.abs(goal[i] - poseNow[i]) < 0.01F) poseNow[i] = goal[i];
         }
     }
@@ -321,6 +335,7 @@ public class BetsyEntity extends Monster {
         }
         setAggressive(true);
         if (life == 2) playSound(ModSounds.BELL.get(), 4.0F, 1.0F);
+        if (life >= 18) transform(level);
         if (life < 40) {
             // Две секунды после удара колокола, чтобы успеть надеть маску
             getNavigation().stop();
@@ -547,7 +562,7 @@ public class BetsyEntity extends Monster {
 
     private void strike(ServerLevel level, Player target, float fixedDamage) {
         hitCooldown = 50;
-        if (target instanceof ServerPlayer sp) Platform.sendScare(sp, getRandom().nextInt(4));
+        if (target instanceof ServerPlayer sp) Platform.sendScare(sp, getRandom().nextInt(4) + (isSecondForm() ? 4 : 0));
         if (fixedDamage > 0) target.hurt(damageSources().mobAttack(this), fixedDamage);
         else doHurtTarget(target);
         target.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100));

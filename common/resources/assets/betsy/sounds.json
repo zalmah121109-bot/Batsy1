@@ -58,5 +58,11 @@
     "sounds": [
       "betsy:drone"
     ]
+  },
+  "morph": {
+    "subtitle": "subtitles.betsy.morph",
+    "sounds": [
+      "betsy:morph"
+    ]
   }
 }

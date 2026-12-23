@@ -15,19 +15,23 @@ import ru.betsy.BetsyEntity;
 /** Полноэкранный скример и вид изнутри маски. */
 public final class ScareOverlay {
     private static final ResourceLocation FACE = Platform.id("textures/gui/scare.png");
+    private static final ResourceLocation SWAMP_FACE = Platform.id("textures/gui/scare_swamp.png");
     private static final ResourceLocation VISOR = Platform.id("textures/gui/visor.png");
     private static final ResourceLocation DREAD = Platform.id("textures/gui/dread.png");
     private static long lastBeat, lastDrone;
     private static final long PEEK = 450, TOTAL = 1500;
     private static long start = -TOTAL;
     private static int variant;
+    private static boolean swamp;
     private static boolean screamed = true;
 
     private ScareOverlay() {}
 
     public static void trigger(int newVariant) {
         if (Util.getMillis() - start < TOTAL) return;
-        variant = newVariant;
+        // 0-3 первая форма, 4-7 вторая
+        variant = newVariant % 4;
+        swamp = newVariant >= 4;
         start = Util.getMillis();
         screamed = false;
     }
@@ -100,7 +104,7 @@ public final class ScareOverlay {
         g.pose().pushPose();
         g.pose().translate(cx, cy, 0.0F);
         if (variant == 3) g.pose().mulPose(Axis.ZP.rotationDegrees(180.0F));
-        g.blit(FACE, -s / 2, -s / 2, s, s, 0.0F, 0.0F, 128, 128, 128, 128);
+        g.blit(swamp ? SWAMP_FACE : FACE, -s / 2, -s / 2, s, s, 0.0F, 0.0F, 128, 128, 128, 128);
         g.pose().popPose();
     }
 }

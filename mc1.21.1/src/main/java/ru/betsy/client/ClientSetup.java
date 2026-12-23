@@ -29,6 +29,7 @@ public final class ClientSetup {
 
     private static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(BetsyRenderer.LAYER, BetsyModel::createLayer);
+        event.registerLayerDefinition(BetsyRenderer.SWAMP_LAYER, SwampLayer::create);
     }
 
     private static void gui(RenderGuiEvent.Post event) {
