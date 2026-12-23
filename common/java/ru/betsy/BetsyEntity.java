@@ -637,7 +637,9 @@ public class BetsyEntity extends Monster {
         }
         if (patient) {
             // У знакомой двери ждёт, пока игрок не подойдёт сам, но не вечно
-            boolean close = distanceTo(target) < 5.5F && hasLineOfSight(target);
+            // Вплотную чует и за углом, лишь бы можно было дойти
+            boolean close = distanceTo(target) < 5.5F && hasLineOfSight(target)
+                    || ambushTicks % 10 == 0 && distanceTo(target) < 3.8F && canWalkTo(target.blockPosition());
             if (!close && ambushTicks < 2400) return;
             patient = false;
         }

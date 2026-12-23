@@ -141,7 +141,7 @@ public class SelfTest {
             if (n == 72) extra = String.format("%.1f away", e.distanceTo(p));
             if (n > 95) look(e.getEyePosition()); if (n == 118) SHOTS.add("bedside"); return null;
         }));
-        steps.add(new Step("door-lurk", 900, () -> {
+        for (int rep = 0; rep < 4; rep++) steps.add(new Step("door-lurk", 900, () -> {
             fill(-3, 0, -3, 3, 3, 3, stone); fill(-2, 0, -2, 2, 2, 2, air); BlockState d = Blocks.IRON_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.SOUTH);
             set(0, 0, 3, d); set(0, 1, 3, d.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
             Memory.learnShelter(p); Memory.learnShelter(p); need(Director.spawnAtDoor(p), "spawn=false");
