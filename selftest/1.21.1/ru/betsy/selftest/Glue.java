@@ -18,6 +18,8 @@ public class Glue {
     @SubscribeEvent
     public static void frame(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) { Film.frame(e.getPartialTick().getGameTimeDeltaPartialTick(false)); }
     @SubscribeEvent
+    public static void angles(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles e) { float[] a = Film.trackCamera(e.getCamera(), (float) e.getPartialTick()); if (a != null) { e.setYaw(a[0]); e.setPitch(a[1]); } }
+    @SubscribeEvent
     public static void server(ServerTickEvent.Post e) { SelfTest.serverTick(e.getServer()); }
     static void create(LevelSettings s) {
         Minecraft mc = Minecraft.getInstance();

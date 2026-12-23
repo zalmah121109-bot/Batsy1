@@ -31,6 +31,7 @@ jobs:
           printf "onboardAccessibility:false\npauseOnLostFocus:false\ntutorialStep:none\nrenderDistance:5\nsimulationDistance:6\ngraphicsMode:0\nmaxFps:60\nenableVsync:false\nskipMultiplayerWarning:true\ngamma:1.0\nautoJump:true\nsoundCategory_music:0.0\noverrideWidth:$W\noverrideHeight:$H\nao:true\nbobView:true\n" > run/options.txt
           pulseaudio -D --exit-idle-time=-1; sleep 2; pactl load-module module-null-sink sink_name=v; pactl set-default-sink v
           Xvfb :99 -screen 0 ${W}x${H}x24 & sleep 2
+          export JAVA_TOOL_OPTIONS=-Dfilm.w=$W
           (timeout 1300 bash gradlew runClient -Pselftest --no-daemon > /tmp/logs/client.log 2>&1 || echo "client exit $?" >> /tmp/logs/client.log; touch /tmp/over) &
           until grep -q "world ready" /tmp/logs/client.log || [ -e /tmp/over ]; do sleep 1; done
           if [ ! -e /tmp/over ]; then
