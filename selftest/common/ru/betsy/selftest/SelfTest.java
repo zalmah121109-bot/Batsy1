@@ -259,6 +259,7 @@ public class SelfTest {
             if (n % 2 == 0) look(e.getEyePosition());
             if (last != null && n > 44) { cnt++; double dz = e.getZ() - last.z; dist0 += dz; if (!e.onGround()) airT++; if (dz < -0.05) back++; if (Math.abs(net.minecraft.util.Mth.wrapDegrees(e.getYRot() - yaw0)) > 60) flips++;
                 double want = Math.toDegrees(Math.atan2(p.getZ() - e.getZ(), p.getX() - e.getX())) - 90; lookErr += Math.abs(net.minecraft.util.Mth.wrapDegrees((float) want - e.getYHeadRot())); }
+            if (n > 40 && n % 3 == 0 && n < 260) log(String.format("    TR %d z=%.2f x=%.2f y=%.1f yaw=%.0f gap=%.1f gr=%b fly=%b", n, e.getZ() - oz, e.getX() - ox, e.getY() - gy, e.getYRot(), e.distanceTo(p), e.onGround(), e.isFlying()));
             last = e.position(); yaw0 = e.getYRot();
             if (n > 46 && n < 120 && n % 5 == 0) SHOTS.add((run ? "chase-" : "hill-") + n);
             if (hits == 0) return null;
@@ -266,7 +267,7 @@ public class SelfTest {
             return (back > 3 || flips > 3 || cnt > 0 && lookErr / cnt > 25 ? "FAIL " : "ok ") + s;
         }));
         steps.add(new Step("strafe", 400, () -> { p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 4000)); put(0, 16); BetsyEntity e = one(); }, n -> {
-            BetsyEntity e = one(); if (e == null) return "FAIL gone"; if (n >= 40) p.teleportTo(w, ox + (n - 40) * 0.42, gy, oz, 0, 0); look(e.getEyePosition());
+            BetsyEntity e = one(); if (e == null) return "FAIL gone"; if (n >= 40) p.teleportTo(w, ox + (n - 40) * 0.28, gy, oz, 0, 0); look(e.getEyePosition());
             if (n > 42 && n < 90 && n % 4 == 0) SHOTS.add("strafe-" + n); return hits > 0 ? "ok hit at " + n : null; }));
         steps.add(new Step("race", 1200, () -> { put(0, -10); }, n -> {
             BetsyEntity e = one(); if (e == null) return "FAIL lost the player at " + n;

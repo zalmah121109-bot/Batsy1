@@ -56,6 +56,7 @@ public class BetsyEntity extends Monster {
     private Vec3 targetStep = Vec3.ZERO;
     private final Set<String> learned = new HashSet<>();
     private boolean patient;
+    private boolean charging;
     private boolean scared;
     private int stunned;
 
@@ -544,9 +545,9 @@ public class BetsyEntity extends Monster {
             }
             return;
         }
-        if (silence == 0 && chargeAt(level, target)) {
+        if (silence < 100 && chargeAt(level, target)) {
             getNavigation().stop();
-        } else if (life % 5 == 0) {
+        } else if (life % 6 == 0) {
             boolean near = position().distanceToSqr(heard) < 2.5D;
             if (silence > 0 && near) getNavigation().stop();
             else runTo(heard, distanceTo(target) > 16 ? 1.1D : 1.0D);
@@ -564,11 +565,19 @@ public class BetsyEntity extends Monster {
         return pos;
     }
 
-    /** Новый путь начинается с центра её же блока, из-за чего она дёргалась назад. Сразу берём следующую точку. */
+    /** Новый путь начинается с центра её же блока, из-за чего она дёргалась назад. */
     private void runTo(Vec3 to, double speed) {
         if (!getNavigation().moveTo(to.x, to.y, to.z, speed)) return;
         Path path = getNavigation().getPath();
-        if (path != null && path.getNextNodeIndex() == 0 && path.getNodeCount() > 1) path.setNextNodeIndex(1);
+        if (path == null) return;
+        // Пропускаем точки, которые остались сбоку или за спиной
+        int i = path.getNextNodeIndex();
+        while (i + 1 < path.getNodeCount()) {
+            Vec3 at = path.getEntityPosAtNode(this, i), next = path.getEntityPosAtNode(this, i + 1);
+            if (at.subtract(position()).multiply(1, 0, 1).dot(next.subtract(at)) > 0.05D) break;
+            i++;
+        }
+        path.setNextNodeIndex(i);
     }
 
     private boolean canWalkTo(BlockPos pos) {
@@ -709,16 +718,23 @@ public class BetsyEntity extends Monster {
         return distanceTo(target) < range;
     }
 
-    /** Вблизи на ровном месте бежит прямо на игрока и чуть впереди него, а не по его следам. */
+    /** Вблизи бежит прямо на игрока и чуть впереди него, а не по его следам. Ступеньки не мешают. */
     private boolean chargeAt(ServerLevel level, Player target) {
-        if (!onGround() || distanceTo(target) > 14 || Math.abs(target.getY() - getY()) > 3.5D || !hasLineOfSight(target)) return false;
-        Vec3 aim = target.position().add(targetStep.x * 5, 0, targetStep.z * 5);
+        Vec3 aim = silence == 0 ? target.position().add(targetStep.x * 5, 0, targetStep.z * 5) : heard;
         Vec3 dir = aim.subtract(position()).multiply(1, 0, 1);
-        if (dir.lengthSqr() < 0.01D) return true;
+        if (!onGround()) {
+            // Соскочила со ступеньки: не сбивается с курса
+            if (charging) getMoveControl().setWantedPosition(aim.x, getY(), aim.z, 1.0D);
+            return charging;
+        }
+        charging = false;
+        if (distanceTo(target) > 16 || Math.abs(target.getY() - getY()) > 4.5D || !hasLineOfSight(target)) return false;
+        double length = dir.length();
+        if (length < 0.6D) return silence == 0;
         dir = dir.normalize();
         double floor = getY();
-        for (int i = 1; i <= 3; i++) {
-            // Впереди яма, вода или стена: пусть решает обычный поиск пути. Ступенька вверх или вниз не помеха
+        for (int i = 1; i <= Math.min(3, (int) Math.ceil(length)); i++) {
+            // Впереди яма, вода или стена: пусть решает обычный поиск пути
             BlockPos step = BlockPos.containing(getX() + dir.x * i, floor + 1.1D, getZ() + dir.z * i);
             int down = 0;
             while (down < 4 && !level.getBlockState(step.below()).isFaceSturdy(level, step.below(), Direction.UP)) {
@@ -728,7 +744,8 @@ public class BetsyEntity extends Monster {
             if (down == 4 || !isFree(level, step) || !isFree(level, step.above()) || !isFree(level, step.above(2))) return false;
             floor = step.getY();
         }
-        getMoveControl().setWantedPosition(aim.x, target.getY(), aim.z, 1.0D);
+        getMoveControl().setWantedPosition(aim.x, getY(), aim.z, 1.0D);
+        charging = true;
         return true;
     }
 
