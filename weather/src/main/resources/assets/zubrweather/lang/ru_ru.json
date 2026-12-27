@@ -1,0 +1,8 @@
+{
+  "entity.zubrweather.tornado": "Смерч",
+  "commands.zubrweather.no_place": "Здесь смерчу негде появиться",
+  "subtitles.zubrweather.storm": "Ревёт ураган",
+  "subtitles.zubrweather.sandstorm": "Шуршит песчаная буря",
+  "subtitles.zubrweather.blizzard": "Воет метель",
+  "subtitles.zubrweather.tornado": "Гудит смерч"
+}

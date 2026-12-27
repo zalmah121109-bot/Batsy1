@@ -1,0 +1,8 @@
+{
+  "entity.zubrweather.tornado": "Tornado",
+  "commands.zubrweather.no_place": "No room for a tornado here",
+  "subtitles.zubrweather.storm": "Hurricane roars",
+  "subtitles.zubrweather.sandstorm": "Sandstorm rustles",
+  "subtitles.zubrweather.blizzard": "Blizzard howls",
+  "subtitles.zubrweather.tornado": "Tornado rumbles"
+}

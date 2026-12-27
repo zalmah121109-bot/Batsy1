@@ -1,0 +1,34 @@
+{
+  "wind": {
+    "sounds": [
+      {
+        "name": "zubrsounds:wind",
+        "stream": true
+      }
+    ]
+  },
+  "cave": {
+    "sounds": [
+      {
+        "name": "zubrsounds:cave",
+        "stream": true
+      }
+    ]
+  },
+  "leaves": {
+    "sounds": [
+      {
+        "name": "zubrsounds:leaves",
+        "stream": true
+      }
+    ]
+  },
+  "drip": {
+    "subtitle": "subtitles.zubrsounds.drip",
+    "sounds": [
+      "zubrsounds:drip1",
+      "zubrsounds:drip2",
+      "zubrsounds:drip3"
+    ]
+  }
+}

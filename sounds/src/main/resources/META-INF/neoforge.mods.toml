@@ -1,0 +1,23 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="zubrsounds"
+version="1.0.0"
+displayName="Zubr Sounds"
+description='''Эхо в пещерах, глухой звук под водой и за стенами, ветер на высоте.'''
+
+[[dependencies.zubrsounds]]
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1,)"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.zubrsounds]]
+    modId="minecraft"
+    type="required"
+    versionRange="[1.21.1]"
+    ordering="NONE"
+    side="CLIENT"

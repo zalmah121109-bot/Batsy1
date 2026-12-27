@@ -1,0 +1,80 @@
+{
+  "step": {
+    "subtitle": "subtitles.betsy.step",
+    "sounds": [
+      "betsy:step"
+    ]
+  },
+  "ticking": {
+    "subtitle": "subtitles.betsy.ticking",
+    "sounds": [
+      "betsy:ticking"
+    ]
+  },
+  "bell": {
+    "subtitle": "subtitles.betsy.bell",
+    "sounds": [
+      "betsy:bell"
+    ]
+  },
+  "vanish": {
+    "subtitle": "subtitles.betsy.vanish",
+    "sounds": [
+      "betsy:vanish"
+    ]
+  },
+  "scream": {
+    "subtitle": "subtitles.betsy.scream",
+    "sounds": [
+      "betsy:scream"
+    ]
+  },
+  "echo": {
+    "subtitle": "subtitles.betsy.echo",
+    "sounds": [
+      "betsy:echo"
+    ]
+  },
+  "flap": {
+    "subtitle": "subtitles.betsy.flap",
+    "sounds": [
+      "betsy:flap"
+    ]
+  },
+  "heart": {
+    "subtitle": "subtitles.betsy.heart",
+    "sounds": [
+      "betsy:heart"
+    ]
+  },
+  "breath": {
+    "subtitle": "subtitles.betsy.breath",
+    "sounds": [
+      "betsy:breath"
+    ]
+  },
+  "drone": {
+    "subtitle": "subtitles.betsy.drone",
+    "sounds": [
+      "betsy:drone"
+    ]
+  },
+  "morph": {
+    "subtitle": "subtitles.betsy.morph",
+    "sounds": [
+      "betsy:morph"
+    ]
+  },
+  "knock": {
+    "subtitle": "subtitles.betsy.knock",
+    "sounds": [
+      "betsy:knock"
+    ]
+  },
+  "music_box": {
+    "subtitle": "subtitles.betsy.music_box",
+    "sounds": [
+      "betsy:music_box"
+    ]
+  }
+}

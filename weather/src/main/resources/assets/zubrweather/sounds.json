@@ -1,0 +1,39 @@
+{
+  "storm": {
+    "subtitle": "subtitles.zubrweather.storm",
+    "sounds": [
+      {
+        "name": "zubrweather:storm",
+        "stream": true
+      }
+    ]
+  },
+  "sandstorm": {
+    "subtitle": "subtitles.zubrweather.sandstorm",
+    "sounds": [
+      {
+        "name": "zubrweather:sandstorm",
+        "stream": true
+      }
+    ]
+  },
+  "blizzard": {
+    "subtitle": "subtitles.zubrweather.blizzard",
+    "sounds": [
+      {
+        "name": "zubrweather:blizzard",
+        "stream": true
+      }
+    ]
+  },
+  "tornado": {
+    "subtitle": "subtitles.zubrweather.tornado",
+    "sounds": [
+      {
+        "name": "zubrweather:tornado",
+        "stream": true,
+        "attenuation_distance": 24
+      }
+    ]
+  }
+}

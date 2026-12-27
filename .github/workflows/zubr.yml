@@ -1,0 +1,76 @@
+name: zubr
+on:
+  push:
+    branches: [zubr-mods]
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      - name: Build
+        run: |
+          mkdir -p /tmp/out; failed=0
+          for d in weather sounds tester betsy/mc1.21.1 betsy/mc1.20.1; do
+            n=$(echo $d | tr / -)
+            (cd $d && bash gradlew build --no-daemon) > /tmp/out/build-$n.log 2>&1 || { failed=1; echo "FAILED $d"; grep -A3 "error:" /tmp/out/build-$n.log | head -80; tail -5 /tmp/out/build-$n.log; }
+            cp $d/build/libs/*.jar /tmp/out/ 2>/dev/null || true
+          done
+          exit $failed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: jars, path: /tmp/out }
+      - name: Save
+        if: always()
+        run: |
+          cd /tmp/out && git init -q -b zubr-out && git add . && git -c user.name=build -c user.email=build@localhost commit -qm "Build ${{ github.sha }}"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" zubr-out
+  play:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix: { mode: [logic, look] }
+    env:
+      MODE: ${{ matrix.mode }}
+      ALSOFT_DRIVERS: "null"
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/download-artifact@v4
+        with: { name: jars, path: /tmp/jars }
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1 libgl1-mesa-dri libglx-mesa0 jq
+      - name: Play
+        run: |
+          mkdir -p /tmp/logs tester/run/{mods,shaderpacks,resourcepacks,config}; cd tester
+          cp /tmp/jars/{ZubrWeather,ZubrSounds,betsy-neoforge-1.21.1}*.jar run/mods/
+          if [ $MODE = look ]; then
+            get() { u=$(curl -sf -G "https://api.modrinth.com/v2/project/$1/version" --data-urlencode 'loaders=["neoforge"]' --data-urlencode 'game_versions=["1.21.1"]' | jq -r "[.[]|select(.version_number|contains(\"$2\"))][0].files[0].url"); echo "$1 $u"; curl -sfL -o run/mods/$1.jar "$u"; }
+            get sodium 0.6.13; get iris 1.8.12
+            (cd ../shader && zip -qr ../tester/run/shaderpacks/ZubrShaders.zip shaders); cp ../ZubrTextures.zip run/resourcepacks/
+            printf 'enableShaders=true\nshaderPack=ZubrShaders.zip\n' > run/config/iris.properties
+            RP='resourcePacks:["vanilla","mod_resources","file/ZubrTextures.zip"]'; RD=7
+          else RP='resourcePacks:["vanilla","mod_resources"]'; RD=6; fi
+          printf "onboardAccessibility:false\npauseOnLostFocus:false\ntutorialStep:none\nrenderDistance:$RD\nsimulationDistance:6\ngraphicsMode:1\nmaxFps:40\nenableVsync:false\nskipMultiplayerWarning:true\nsoundCategory_music:0.0\noverrideWidth:960\noverrideHeight:540\n$RP\n" > run/options.txt
+          ls -la run/mods
+          timeout 3900 xvfb-run -a -s "-screen 0 1280x720x24" bash gradlew runClient --no-daemon > /tmp/logs/client.log 2>&1 || echo "client exit $?" >> /tmp/logs/client.log
+          cp run/screenshots/*.png run/crash-reports/* /tmp/logs/ 2>/dev/null || true
+          grep SELFTEST /tmp/logs/client.log || tail -40 /tmp/logs/client.log
+      - name: Save
+        if: always()
+        run: |
+          cd /tmp/logs && git init -q -b "zubr-log-$MODE" && git add . && git -c user.name=build -c user.email=build@localhost commit -qm "Play ${{ github.sha }}"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "zubr-log-$MODE"

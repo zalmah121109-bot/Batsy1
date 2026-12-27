@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "betsy:block/muddy_tracks",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "betsy:block/muddy_tracks",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "betsy:block/muddy_tracks",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "betsy:block/muddy_tracks",
+      "y": 270
+    }
+  }
+}
