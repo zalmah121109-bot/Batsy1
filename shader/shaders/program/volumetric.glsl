@@ -9,11 +9,15 @@
 #include "/lib/fullscreen.glsl"
 #ifdef FSH
 uniform sampler2D depthtex0;
+uniform sampler2D depthtex1;
+uniform sampler2D colortex8;
+uniform sampler2D colortex13;
+#include "/lib/airdepth.glsl"
 /* RENDERTARGETS: 4 */
 layout(location = 0) out vec4 outFog;
 void main() {
     outFog = vec4(0.0, 0.0, 0.0, 1.0);
-    float z = textureLod(depthtex0, uv, 0.0).r;
+    float z = airDepth(uv);
     vec3 pp = viewToPlayer(screenToView(uv, z));
     vec3 o = eyeOffset();
     vec3 ray = pp - o;
@@ -71,7 +75,7 @@ void main() {
             float k = 1.0 - float(i) / 28.0;
             wsum += k;
             if (!onScreen(q)) continue;
-            float zq = textureLod(depthtex0, q, 0.0).r;
+            float zq = airDepth(q);
             open += k * (zq >= 1.0 || zq < HAND_Z ? 1.0 : 0.0);
         }
         open /= wsum;

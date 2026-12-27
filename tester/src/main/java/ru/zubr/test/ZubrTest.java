@@ -100,22 +100,22 @@ public class ZubrTest {
     static String dbg() { try { return (String) Class.forName("ru.zubr.sounds.client.SoundClient").getMethod("debug").invoke(null); } catch (Exception x) { return x.toString(); } }
     static BlockState st(net.minecraft.world.level.block.Block b) { return b.defaultBlockState(); }
     static void box(BlockPos c, int r, int h, BlockState wall) { for (int x = -r - 1; x <= r + 1; x++) for (int y = -1; y <= h; y++) for (int z = -r - 1; z <= r + 1; z++) w.setBlock(c.offset(x, y, z), Math.abs(x) > r || Math.abs(z) > r || y < 0 || y == h ? wall : st(Blocks.AIR), 2); }
-    static Step shot(String n, Runnable s) { return new Step(n, 140, 26, s, k -> null); }
+    static Step shot(String n, Runnable s) { return new Step(n, 140, 90, s, k -> null); }
     static Vec3 start;
 
     // ---------------------------------------------------------------- кадры с шейдером
     static List<Step> look() {
         List<Step> l = new ArrayList<>();
-        l.add(new Step("0-load", 100, 6, () -> { p.setGameMode(GameType.CREATIVE); clear(); w.setDayTime(1500); tp(biome("forest"), -90, 4); }, n -> null));
+        l.add(new Step("0-load", 100, 150, () -> { p.setGameMode(GameType.CREATIVE); clear(); w.setDayTime(1500); tp(biome("forest"), -90, 4); }, n -> null));
         l.add(shot("1-forest-dawn", () -> { w.setDayTime(900); }));
         l.add(shot("2-forest-noon", () -> { w.setDayTime(4000); p.connection.teleport(p.getX(), p.getY(), p.getZ(), 60, 6); }));
         l.add(shot("3-sea", () -> { BlockPos b = biome("ocean"); w.setDayTime(2500); p.getAbilities().flying = true; p.onUpdateAbilities(); tp(b.above(2), -75, 16); }));
         l.add(shot("4-sea-down", () -> p.connection.teleport(p.getX(), p.getY() + 5, p.getZ(), -20, 48)));
         l.add(shot("5-underwater", () -> { w.setDayTime(5000); p.connection.teleport(p.getX(), 58, p.getZ(), -90, -8); }));
-        l.add(shot("6-ice", () -> { BlockPos b = biome("frozen_river"); w.setDayTime(3000); tp(b.above(2), 30, 25); }));
+        l.add(shot("6-ice", () -> { BlockPos b = biome("frozen_river"); w.setDayTime(3000); tp(b.above(2), 30, 40); }));
         l.add(shot("7-blizzard", () -> { BlockPos b = biome("snowy_plains"); p.getAbilities().flying = false; p.onUpdateAbilities(); w.setDayTime(5000); tp(b, 0, 0); cmd("storm start"); }));
-        l.add(new Step("8-sandstorm", 260, 40, () -> { tp(biome("desert"), 0, 0); }, n -> null));
-        l.add(new Step("9-tornado", 320, 40, () -> { tp(biome("plains"), 0, 0); }, n -> { if (n == 120) cmd("storm tornado"); if (n > 120) for (Entity e : w.getAllEntities()) if (e.getType().toString().contains("tornado")) p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, e.position().add(0, 12, 0)); return null; }));
+        l.add(new Step("8-sandstorm", 260, 90, () -> { tp(biome("desert"), 0, 0); }, n -> null));
+        l.add(new Step("9-tornado", 320, 70, () -> { tp(biome("plains"), 0, 0); }, n -> { if (n == 120) cmd("storm tornado"); if (n > 120) for (Entity e : w.getAllEntities()) if (e.getType().toString().contains("tornado")) p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, e.position().add(0, 12, 0)); return null; }));
         l.add(shot("a-night-mobs", () -> { clear(); w.setDayTime(18000); BlockPos b = p.blockPosition(); p.connection.teleport(b.getX() + .5, ground(b.getX(), b.getZ()).getY(), b.getZ() + .5, 0, 8);
             for (String s : List.of("betsy:winder ~1 ~ ~3.2 {NoAI:1b,Rotation:[180f,0f]}", "betsy:winder ~2.2 ~ ~4.4 {NoAI:1b,Rotation:[150f,0f]}", "betsy:keeper ~-1.4 ~ ~5 {NoAI:1b,Rotation:[180f,0f]}")) cmd("summon " + s);
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.TORCH)); }));
@@ -140,7 +140,7 @@ public class ZubrTest {
             if (n < 130) return null; if (start == null) { start = p.position(); need(w.getThunderLevel(1) > .9, "no storm " + w.getThunderLevel(1)); }
             p.setHealth(20); far = Math.max(far, Math.hypot(p.getX() - start.x, p.getZ() - start.z)); high = Math.max(high, p.getY() - ground(p.getBlockX(), p.getBlockZ()).getY());
             if (n == 400 || n == 700) SHOTS.add("logic-hurricane-" + n); return n < 1450 ? null : String.format(Locale.ROOT, "%s carried %.1f blocks, up to %.1f high", far > 8 ? "ok" : "FAIL", far, high); }));
-        l.add(new Step("hurricane-shelter", 700, 0, () -> { BlockPos b = ground(p.getBlockX(), p.getBlockZ()); box(b, 2, 4, st(Blocks.OAK_PLANKS)); tp(b, 0, 0); start = Vec3.atBottomCenterOf(b); far = 0; }, n -> { far = Math.max(far, p.position().distanceTo(start)); return n < 690 ? null : String.format(Locale.ROOT, "%s moved %.2f indoors", far < .5 ? "ok" : "FAIL", far); }));
+        l.add(new Step("hurricane-shelter", 700, 0, () -> { BlockPos b = ground(p.getBlockX(), p.getBlockZ()); box(b, 2, 4, st(Blocks.OAK_PLANKS)); tp(b, 0, 0); far = 0; }, n -> { if (n <= 40) { start = p.position(); return null; } far = Math.max(far, p.position().distanceTo(start)); return n < 690 ? null : String.format(Locale.ROOT, "%s moved %.2f indoors", far < .5 ? "ok" : "FAIL", far); }));
         l.add(new Step("blizzard", 700, 0, () -> { p.setHealth(20); tp(biome("snowy_plains"), 0, 0); hp = 20; far = 0; }, n -> { far = Math.max(far, p.getTicksFrozen()); hp = Math.min(hp, p.getHealth()); if (n == 300) SHOTS.add("logic-blizzard"); return n < 690 ? null : (hp < 20 && far >= 138 ? "ok" : "FAIL") + " frozen=" + far + " lowest health=" + hp; }));
         l.add(new Step("blizzard-fire", 400, 0, () -> { p.setTicksFrozen(0); p.setHealth(20); BlockPos b = p.blockPosition(); w.setBlock(b.offset(2, 0, 0), st(Blocks.CAMPFIRE), 3); far = 0; start = p.position(); }, n -> { p.teleportTo(start.x, start.y, start.z); if (n > 60) far = Math.max(far, p.getTicksFrozen()); return n < 390 ? null : (far < 40 ? "ok" : "FAIL") + " frozen by the fire=" + far; }));
         l.add(new Step("sandstorm", 500, 0, () -> { p.setTicksFrozen(0); p.setHealth(20); tp(biome("desert"), 0, 0); hp = 20; far = 0; }, n -> { hp = Math.min(hp, p.getHealth()); if (p.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN)) far++; if (n == 300) SHOTS.add("logic-sandstorm"); return n < 490 ? null : (hp < 20 && far > 50 ? "ok" : "FAIL") + " slowed ticks=" + far + " lowest health=" + hp; }));

@@ -18,6 +18,7 @@ uniform sampler2D colortex8;
 uniform sampler2D colortex13;
 uniform sampler2D depthtex0;
 uniform sampler2D depthtex1;
+#include "/lib/airdepth.glsl"
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 outColor;
 
@@ -33,7 +34,7 @@ vec4 upsampleFog(float z0) {
     for (int i = 0; i < 4; i++) {
         vec2 o = vec2(i & 1, i >> 1);
         vec2 q = (b + o + 0.5) / hs;
-        float l = -screenToView(q, textureLod(depthtex0, q, 0.0).r).z;
+        float l = -screenToView(q, airDepth(q)).z;
         float k = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y);
         k = (k + 0.01) / (0.02 + abs(l - l0) / max(l0, 0.1));
         s += textureLod(colortex4, q, 0.0) * k;
@@ -146,6 +147,13 @@ void main() {
     }
     // ice, glass and particles lie over the finished water
     if (glassFront) col = col * (1.0 - saturate(glass.a)) + glass.rgb;
+
+    // the air behind thin smoke and glass keeps its own fog
+    if (!isWater && z0 < z1 && z0 > HAND_Z) {
+        vec3 b0 = viewToPlayer(screenToView(uv, z1));
+        d0 = mix(z1 >= 1.0 ? 400.0 : length(b0 - eye), d0, saturate(glass.a));
+        if (glass.a < 0.5) { z0 = z1; p0 = b0; }
+    }
 
     // ---- what the camera is submerged in ----
     if (isEyeInWater == 1) {
