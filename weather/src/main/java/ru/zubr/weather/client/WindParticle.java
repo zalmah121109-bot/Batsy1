@@ -25,12 +25,12 @@ class WindParticle extends TextureSheetParticle {
         friction = 1.0F;
         lifetime = kind == 3 ? 34 : 22 + random.nextInt(12);
         quadSize = switch (kind) {
-            case 0 -> 0.035F + random.nextFloat() * 0.06F;
-            case 1 -> 0.03F + random.nextFloat() * 0.05F;
+            case 0 -> 0.05F + random.nextFloat() * 0.10F;
+            case 1 -> 0.045F + random.nextFloat() * 0.07F;
             case 2 -> 0.10F + random.nextFloat() * 0.05F;
             default -> 2.2F + random.nextFloat() * 2.2F;
         };
-        full = kind == 3 ? 0.10F + random.nextFloat() * 0.08F : 0.9F;
+        full = kind == 3 ? 0.035F + random.nextFloat() * 0.03F : 0.9F;
         turn = (random.nextFloat() - 0.5F) * (kind == 3 ? 0.03F : 0.45F);
         roll = oRoll = random.nextFloat() * Mth.TWO_PI;
         alpha = 0.0F;

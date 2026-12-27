@@ -82,7 +82,18 @@ public class ZubrTest {
     static BlockPos biome(String id) {
         ResourceKey<Biome> k = ResourceKey.create(Registries.BIOME, ResourceLocation.withDefaultNamespace(id));
         Pair<BlockPos, Holder<Biome>> f = w.findClosestBiome3d(h -> h.is(k), new BlockPos(0, 70, 0), 6400, 32, 64);
-        need(f != null, "no biome " + id); return ground(f.getFirst().getX() + 16, f.getFirst().getZ() + 16);
+        need(f != null, "no biome " + id); BlockPos c = f.getFirst(), any = null;
+        // Ищем ровную сушу внутри этого биома, а не реку на краю
+        boolean wet = id.contains("ocean") || id.contains("river");
+        for (int r = 0; r <= 160; r += 16) for (int a = 0; a < 8; a++) {
+            BlockPos g = ground(c.getX() + (int) (Math.cos(a * .785) * r), c.getZ() + (int) (Math.sin(a * .785) * r));
+            if (!w.getBiome(g).is(k)) continue; if (any == null) any = g;
+            if (!wet && !w.getFluidState(g.below()).isEmpty()) continue;
+            if (wet) { if (!w.getFluidState(g.below()).isEmpty() || id.contains("frozen")) return g; continue; }
+            int lo = 999, hi = -999; for (int x = -8; x <= 8; x += 4) for (int z = -8; z <= 8; z += 4) { BlockPos q = ground(g.getX() + x, g.getZ() + z); int y = q.getY(); if (!w.getFluidState(q.below()).isEmpty()) y = 500; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+            if (hi - lo <= 3) return g;
+        }
+        log("no flat land in " + id); return any == null ? ground(c.getX(), c.getZ()) : any;
     }
     static void tp(BlockPos b, float yaw, float pitch) { p.teleportTo(w, b.getX() + .5, b.getY(), b.getZ() + .5, yaw, pitch); }
     static void clear() { cmd("weather clear"); cmd("kill @e[type=!player]"); p.removeAllEffects(); p.setTicksFrozen(0); }
@@ -97,7 +108,7 @@ public class ZubrTest {
         List<Step> l = new ArrayList<>();
         l.add(new Step("0-load", 100, 6, () -> { p.setGameMode(GameType.CREATIVE); clear(); w.setDayTime(1500); tp(biome("forest"), -90, 4); }, n -> null));
         l.add(shot("1-forest-dawn", () -> { w.setDayTime(900); }));
-        l.add(shot("2-forest-noon", () -> { w.setDayTime(5000); p.connection.teleport(p.getX(), p.getY(), p.getZ(), 40, 12); }));
+        l.add(shot("2-forest-noon", () -> { w.setDayTime(4000); p.connection.teleport(p.getX(), p.getY(), p.getZ(), 60, 6); }));
         l.add(shot("3-sea", () -> { BlockPos b = biome("ocean"); w.setDayTime(2500); p.getAbilities().flying = true; p.onUpdateAbilities(); tp(b.above(2), -75, 16); }));
         l.add(shot("4-sea-down", () -> p.connection.teleport(p.getX(), p.getY() + 5, p.getZ(), -20, 48)));
         l.add(shot("5-underwater", () -> { w.setDayTime(5000); p.connection.teleport(p.getX(), 58, p.getZ(), -90, -8); }));

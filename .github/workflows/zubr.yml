@@ -46,6 +46,9 @@ jobs:
       MODE: ${{ matrix.mode }}
       ALSOFT_DRIVERS: "null"
       LIBGL_ALWAYS_SOFTWARE: "1"
+      allow_glsl_compat_shaders: "true"
+      MESA_GL_VERSION_OVERRIDE: 4.6COMPAT
+      MESA_GLSL_VERSION_OVERRIDE: "460"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

@@ -100,10 +100,11 @@ public final class WeatherClient {
         }
 
         if (at.getY() < level.getMinBuildHeight() + 8 || outside < 0.02F) return;
-        int most = switch (mc.options.particles().get()) { case ALL -> 100; case DECREASED -> 50; case MINIMAL -> 18; };
+        int most = switch (mc.options.particles().get()) { case ALL -> 170; case DECREASED -> 80; case MINIMAL -> 25; };
         fly(level, eye, wind, ZubrWeather.SAND.get(), (int) (most * sand * gust), 1.05D, -0.02D);
+        fly(level, eye, wind, ZubrWeather.MIST.get(), (int) (most * 0.04F * sand * gust), 0.9D, 0.0D);
         fly(level, eye, wind, ZubrWeather.FLAKE.get(), (int) (most * 1.2F * snow * gust), 0.75D, -0.10D);
-        fly(level, eye, wind, ZubrWeather.MIST.get(), (int) (most * 0.10F * Math.max(rain, snow) * gust), 0.7D, 0.0D);
+        fly(level, eye, wind, ZubrWeather.MIST.get(), (int) (most * 0.05F * Math.max(rain, snow) * gust), 0.7D, 0.0D);
         if (rain > 0.2F && level.random.nextFloat() < 0.45F * rain * gust && level.getBiome(at).value().getBaseTemperature() < 1.5F) fly(level, eye, wind, ZubrWeather.LEAF.get(), 1, 0.6D, 0.02D);
     }
 
@@ -153,7 +154,7 @@ public final class WeatherClient {
 
     private static void fogColor(ViewportEvent.ComputeFogColor e) {
         if (e.getCamera().getFluidInCamera() != FogType.NONE) return;
-        float day = Mth.clamp((e.getRed() + e.getGreen() + e.getBlue()) / 3.0F * 1.5F, 0.02F, 1.0F);
+        float day = Mth.clamp((e.getRed() + e.getGreen() + e.getBlue()) / 3.0F * 2.1F, 0.02F, 1.0F);
         mix(e, sand * reach(), 0.80F * day, 0.60F * day, 0.36F * day);
         mix(e, snow * reach(), 0.80F * day, 0.86F * day, 0.94F * day);
         mix(e, rain * 0.6F * reach(), 0.42F * day, 0.46F * day, 0.52F * day);
