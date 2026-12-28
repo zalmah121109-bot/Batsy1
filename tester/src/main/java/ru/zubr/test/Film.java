@@ -60,7 +60,7 @@ final class Film {
         // Во время обвала после каждого тика даём кадры впустую, часы стоят: иначе перерисовка чанков не поспевает
         if (extra > 0) { extra--; return; }
         long was = clock / 50_000_000L; clock += (long) (1e9 / FPS * speed);
-        if (rec != null && ready && clock / 50_000_000L != was && frame >= heavy[0] && frame <= heavy[1]) extra = 4;
+        if (rec != null && ready && clock / 50_000_000L != was && lag()) extra = 3;
         if (rec == null || !ready) return;
         Minecraft mc = Minecraft.getInstance();
         var t = mc.getMainRenderTarget(); int W = t.width / 2 * 2, H = t.height / 2 * 2;
@@ -74,6 +74,8 @@ final class Film {
         if (++frame >= total) { pipe.close(); ff.waitFor(); pipe = null; ready = false; log("filmed " + rec + " " + frame); rec = null; }
     }
 
+    static boolean lag() { for (int i = 0; i + 1 < heavy.length; i += 2) if (frame >= heavy[i] && frame <= heavy[i + 1]) return true; return false; }
+    static final Map<String, int[]> HEAVY = Map.of("v0", new int[]{95, 165}, "v1", new int[]{28, 40, 88, 130}, "v2", new int[]{24, 34, 62, 92}, "v3", new int[]{20, 120}, "v4", new int[]{60, 100, 130, 170, 200, 240});
     static double ease(double t, double a, double b) { double k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); }
     static double mix(double a, double b, double k) { return a + (b - a) * k; }
     /** Облёт вокруг точки взгляда. */
@@ -84,9 +86,13 @@ final class Film {
     static void scene(List<Step> l, String name, double sec, boolean withHud, DoubleFunction<double[]> path, Runnable build, IntConsumer act) {
         l.add(new Step(name + "-build", 30, 12, () -> { cmd("ruin off"); cmd("kill @e[type=!player]"); p.setGameMode(GameType.CREATIVE); p.getAbilities().flying = true; p.onUpdateAbilities(); p.getInventory().clearContent(); cam = path; hud = withHud; speed = 1; flat(o, 27); build.run(); }, n -> null));
         l.add(new Step(name + "-wait", 20, 50, () -> { cmd("kill @e[type=!player]"); cmd("ruin on"); }, n -> null));
-        l.add(new Step(name, 100000, 0, () -> { heavy = name.equals("s3") ? new int[]{50, 112} : new int[]{28, 90}; frame = 0; total = (int) (sec * FPS); rec = name; ready = true; }, n -> { double[] c = path.apply(Math.min(sec, frame / (double) FPS)); p.setPos(o.getX() + .5 + c[0] * .8, o.getY() + Math.max(1, c[1] - 1.6), o.getZ() + .5 + c[2] * .8); act.accept(n); return rec == null ? "ok" : null; }));
+        l.add(new Step(name, 100000, 0, () -> { heavy = HEAVY.getOrDefault(name, new int[0]); frame = 0; total = (int) (sec * FPS); rec = name; ready = true; }, n -> { double[] c = path.apply(Math.min(sec, frame / (double) FPS)); p.setPos(o.getX() + .5 + c[0] * .8, o.getY() + Math.max(1, c[1] - 1.6), o.getZ() + .5 + c[2] * .8); act.accept(n); return rec == null ? "ok" : null; }));
     }
 
+    static void storm() {
+        cmd("weather thunder 6000"); w.setRainLevel(1); w.setThunderLevel(1);
+        Minecraft mc = Minecraft.getInstance(); mc.execute(() -> { mc.level.setRainLevel(1); mc.level.setThunderLevel(1); });
+    }
     static void swing() { Minecraft mc = Minecraft.getInstance(); mc.execute(() -> mc.player.swing(InteractionHand.MAIN_HAND)); }
     static void tnt(double x, double z, int fuse) { cmd(String.format(Locale.ROOT, "summon tnt %.2f %.2f %.2f {fuse:%d}", o.getX() + .5 + x, (double) o.getY(), o.getZ() + .5 + z, fuse)); }
 
@@ -125,7 +131,24 @@ final class Film {
             if (n == 1) for (int[] q : new int[][]{{0, 0}, {2, 1}, {-2, 1}, {1, -2}, {-1, 2}, {-1, -2}, {2, -1}}) cmd("summon husk " + (o.getX() + q[0] + .5) + " " + o.getY() + " " + (o.getZ() + q[1] + .5) + " {NoAI:1b,PersistenceRequired:1b,Rotation:[-55f,0f]}");
             if (n == 44) for (int x = -3; x <= 3; x += 6) for (int z = -3; z <= 3; z += 6) w.destroyBlock(o.offset(x, 1, z), false);
         });
-        l.removeIf(x -> x.name().matches("s[1246](-.*)?"));
+        l.removeIf(x -> x.name().startsWith("s"));
+        scene(l, "v0", 6.5, false, t -> { double k = ease(t, 2.6, 4.6); return new double[]{mix(11, 17, k), mix(2.2, 3.4, k), mix(7, 11, k), mix(5, 2, k), mix(2.6, 6, k), mix(0, 0, k)}; }, () -> house(o), n -> {
+            if (n >= 12 && n < 72 && n % 6 == 0) { int z = 4 - (n - 12) / 6; for (int y = 0; y < 2; y++) w.destroyBlock(o.offset(6, y, z), false); }
+        });
+        scene(l, "v1", 7, false, t -> new double[]{mix(4, 9, ease(t, 0, 7)), 4.2, 25, mix(3, 8, ease(t, 1, 5)), mix(8, 5, ease(t, 2, 5)), 0}, () -> tower(o, 17, Blocks.STONE_BRICKS, Blocks.DARK_OAK_PLANKS), n -> {
+            if (n == 1) for (int k = 6; k < 17; k += 2) cmd("summon husk " + (o.getX() + k + .5) + " " + o.getY() + " " + (o.getZ() + (k % 4 == 0 ? 1.5 : -.5)) + " {NoAI:1b,PersistenceRequired:1b,Rotation:[-10f,0f]}");
+            if (n == 20) for (int x = -1; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y < 2; y++) if (!w.getBlockState(o.offset(x, y, z)).isAir()) w.destroyBlock(o.offset(x, y, z), false);
+        });
+        scene(l, "v2", 5.5, true, t -> new double[]{-4.2 - ease(t, 1.6, 3), 1.62, 1.2, mix(0, 3, ease(t, 1.4, 2.8)), mix(2.4, 2.2, ease(t, 1, 3)), 0}, () -> {
+            for (int[] q : new int[][]{{0, 0}, {9, -9}, {13, 7}, {-2, 12}, {20, -2}}) cmd("place feature minecraft:" + (q[0] == 13 ? "fancy_oak" : "oak") + " " + (o.getX() + q[0]) + " " + o.getY() + " " + (o.getZ() + q[1]));
+            cmd("item replace entity @s weapon.mainhand with diamond_axe"); }, n -> { if (n == 14 || n == 6) swing(); if (n == 17) p.gameMode.destroyBlock(o.above()); });
+        scene(l, "v3", 6.5, false, orbit(22, 20, 50, 38, 9, 8, 9, 6.5), () -> { house(o); storm(); }, n -> {
+            if (n == 1) { long g = w.getGameTime() / 560 + 1; ((net.minecraft.world.level.storage.ServerLevelData) w.getLevelData()).setGameTime(g * 560 + 120 + Math.floorMod(g * 7919L, 300L) - 14); }
+        });
+        scene(l, "v4", 10, false, orbit(25, 23, 58, 44, 4, 5, 9, 10), () -> { house(o); storm(); }, n -> {
+            if (n == 1) { cmd("summon zubrweather:tornado " + (o.getX() - 15) + " " + o.getY() + " " + (o.getZ() + 2)); }
+            if (n % 20 == 2) for (var e : w.getAllEntities()) if (e.getType().toString().contains("tornado")) try { e.getClass().getMethod("aim", Vec3.class).invoke(e, Vec3.atCenterOf(o.offset(n > 110 ? 20 : 0, 0, 0))); } catch (Exception x) { throw new RuntimeException(x); }
+        });
         return l;
     }
 
