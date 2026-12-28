@@ -123,6 +123,11 @@ public class ZubrTest {
         l.add(shot("c-village-blocks", () -> { clear(); w.setDayTime(2200); BlockPos c = p.blockPosition();
             net.minecraft.world.level.block.Block[] a = {Blocks.STONE_BRICKS, Blocks.BRICKS, Blocks.OAK_PLANKS, Blocks.OAK_LOG, Blocks.DIAMOND_ORE, Blocks.GOLD_ORE, Blocks.IRON_BLOCK, Blocks.GOLD_BLOCK, Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.GLOWSTONE, Blocks.RED_WOOL, Blocks.DEEPSLATE_BRICKS, Blocks.PACKED_ICE};
             for (int i = 0; i < a.length; i++) w.setBlock(c.offset(-3 + i % 7, i / 7, 4), st(a[i]), 3); p.connection.teleport(p.getX(), p.getY(), p.getZ(), 0, 10); }));
+        l.add(shot("d-wreck-day", () -> { clear(); p.getInventory().clearContent(); w.setDayTime(2500); BlockPos b = biome("plains"); tp(b, 0, 0);
+            cmd("summon betsy:betsy ~2.2 ~ ~4.6 {NoAI:1b,Rotation:[165f,0f]}"); cmd("summon betsy:betsy ~-1.4 ~ ~4 {NoAI:1b,Rotation:[195f,0f],ArmorItems:[{id:\"minecraft:stick\",count:28},{},{},{}]}"); }));
+        l.add(shot("e-wreck-night", () -> { clear(); w.setDayTime(18000); tp(p.blockPosition(), 0, -4); cmd("summon betsy:betsy ~0 ~ ~3.4 {NoAI:1b,Rotation:[200f,0f],ArmorItems:[{id:\"minecraft:stick\",count:28},{},{},{}]}"); }));
+        l.add(shot("f-wreck-back", () -> { clear(); w.setDayTime(3000); cmd("summon betsy:betsy ~0 ~ ~3.8 {NoAI:1b,Rotation:[20f,0f],ArmorItems:[{id:\"minecraft:stick\",count:28},{},{},{}]}"); }));
+        l.removeIf(x -> !x.toString().contains("0-load") && !x.toString().contains("wreck"));
         return l;
     }
 
@@ -162,8 +167,16 @@ public class ZubrTest {
         l.add(new Step("betsy-keeper-mask", 700, 0, () -> { cmd("kill @e[type=!player]"); cmd("item replace entity @s armor.head with betsy:keeper_mask"); cmd("summon betsy:keeper ~ ~ ~10"); }, n -> { if (n == 70) SHOTS.add("logic-keeper"); boolean m = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty(); return !m ? "ok took the mask at " + n + (one("keeper") == null ? " and left" : "") : n > 690 ? "FAIL still worn, keeper=" + one("keeper") : null; }));
         l.add(new Step("betsy-keeper-near", 300, 0, () -> { cmd("kill @e[type=!player]"); cmd("item replace entity @s armor.head with air"); cmd("betsy keeper"); }, n -> { Entity e = one("keeper"); if (n == 5) need(e != null, "did not come"); if (n == 60) p.teleportTo(e.getX(), e.getY(), e.getZ() - 4); return n > 60 && e == null ? "ok vanished when approached" : n > 290 ? "FAIL stayed" : null; }));
         l.add(new Step("betsy-commands", 10, 0, () -> { for (String c : List.of("betsy stage 3", "betsy scare", "betsy knock", "betsy spawn 3")) cmd(c); }, n -> n == 8 ? "ok betsy=" + count("betsy.betsy") : null));
+        l.add(new Step("betsy-wreck", 420, 0, () -> { clear(); w.setDayTime(18000); BlockPos b = biome("plains"); tp(b, 0, 0); cmd("effect give @s minecraft:resistance 1000 5 true"); cmd("betsy stage 3"); cmd("betsy wreck"); far = 0; start = null; },
+            n -> { Entity e = one("betsy.betsy"); if (n < 20) return null; need(e != null, "gone at " + n); need(wreck(e), "not a wreck"); if (start != null) far += e.position().distanceTo(start); start = e.position(); p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, e.getEyePosition()); if (n == 70 || n == 130) SHOTS.add("logic-wreck-" + n); return n > 400 ? far > 4 ? "ok walked " + far + " dist " + e.distanceTo(p) : "FAIL stuck " + far : null; }));
+        l.add(new Step("betsy-wreck-water", 300, 0, () -> { Entity e = one("betsy.betsy"); hp = ((net.minecraft.world.entity.LivingEntity) e).getHealth(); BlockPos b = p.blockPosition().atY(-20); box(b, 5, 6, st(Blocks.STONE)); for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) for (int y = 0; y < 3; y++) w.setBlock(b.offset(x, y, z), st(Blocks.WATER), 2); tp(b, 0, 0); e.teleportTo(b.getX() + 3, b.getY(), b.getZ() + 3); },
+            n -> { Entity e = one("betsy.betsy"); if (n < 120) return null; float h = e == null ? 0 : ((net.minecraft.world.entity.LivingEntity) e).getHealth(); return h < hp - 5 ? "ok " + hp + " -> " + h : "FAIL no damage " + h; }));
+        l.add(new Step("betsy-tear-by-damage", 260, 0, () -> { clear(); BlockPos b = biome("plains"); tp(b, 0, 0); cmd("effect give @s minecraft:resistance 1000 5 true"); cmd("betsy spawn 3"); },
+            n -> { Entity e = one("betsy.betsy"); if (n < 100) return null; need(e != null, "gone"); if (n == 100) { need(!wreck(e), "already"); e.hurt(w.damageSources().playerAttack(p), 140); return null; } return n < 110 ? null : wreck(e) ? "ok health " + ((net.minecraft.world.entity.LivingEntity) e).getHealth() : "FAIL whole, health " + ((net.minecraft.world.entity.LivingEntity) e).getHealth(); }));
+        l.add(new Step("betsy-wreck-dies", 300, 0, () -> { Entity e = one("betsy.betsy"); e.hurt(w.damageSources().playerAttack(p), 900); }, n -> n > 200 ? one("betsy.betsy") == null ? "ok fell apart" : "FAIL still here" : null));
         return l;
     }
+    static boolean wreck(Entity e) { try { return (boolean) e.getClass().getMethod("isWreck").invoke(e); } catch (Exception x) { throw new RuntimeException(x); } }
     static Entity one(String n) { for (Entity e : w.getAllEntities()) if (e.getType().toString().contains(n)) return e; return null; }
     static int count(String n) { int k = 0; for (Entity e : w.getAllEntities()) if (e.getType().toString().contains(n)) k++; return k; }
 }

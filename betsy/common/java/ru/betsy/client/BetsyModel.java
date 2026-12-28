@@ -21,6 +21,8 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
     private final ModelPart[] sheets;
     /** Есть только у второй формы. */
     private final ModelPart neck;
+    /** Есть только у остова: провода и выбитый глаз на кабеле. */
+    private final ModelPart[] dangling;
     private final ModelPart root, body, key, head, jaw, mand_l, mand_r, ear_l, ear_r, arm_l, web_l, fore_l, webf_l, hand_l, leg_l, shin_l, foot_l, arm_r, web_r, fore_r, hand_r, leg_r, shin_r, foot_r;
 
     public BetsyModel(ModelPart root) {
@@ -53,10 +55,19 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
         lens = head.getChild("lens");
         ModelPart l2 = web_l.getChild("web2_l"), r2 = web_r.getChild("web2_r"), f2 = webf_l.getChild("webf2_l");
         sheets = new ModelPart[]{l2, l2.getChild("web3_l"), r2, r2.getChild("web3_r"), f2, f2.getChild("webf3_l")};
+        if (body.hasChild("cable0")) {
+            ModelPart c0 = body.getChild("cable0"), c0b = c0.getChild("cable0b"), c1 = body.getChild("cable1"), e0 = head.getChild("eye0");
+            dangling = new ModelPart[]{c0, c0b, c0b.getChild("cable0c"), c1, c1.getChild("cable1b"), e0, e0.getChild("eye1"), body.getChild("plate0"), body.getChild("plate1"), fore_l.getChild("plate2"), body.getChild("spring")};
+        } else dangling = null;
         neck = body.hasChild("neckb") ? body.getChild("neckb") : null;
     }
 
     public static LayerDefinition createLayer() {
+        return LayerDefinition.create(mesh(), 128, 128);
+    }
+
+    /** Общая заготовка: остов заменяет в ней часть деталей. */
+    static MeshDefinition mesh() {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot();
         PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create()
@@ -291,7 +302,7 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
                 .texOffs(112, 68).addBox(-0.5F, 1.0F, -6.0F, 1.0F, 1.0F, 4.0F)
                 .texOffs(112, 68).addBox(1.0F, 1.0F, -6.0F, 1.0F, 1.0F, 4.0F),
                 PartPose.offsetAndRotation(0.0F, 11.0F, 0.0F, -0.2F, 0.0F, 0.0F));
-        return LayerDefinition.create(mesh, 128, 128);
+        return mesh;
     }
 
     @Override
@@ -560,6 +571,8 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
             head.yRot += Mth.sin(age * 3.7F) * 0.5F * spasm;
         }
 
+        if (dangling != null) wreck(age, ph, amt, reach, (1.0F - air) * (1.0F - hide) * (1.0F - hang) * (1.0F - climb), run);
+
         // На склоне корпус наклоняется вместе с землёй, резкие развороты сглажены
         float dead = entity.dying(partial);
         if (dead > 0.0F) collapse(dead);
@@ -595,6 +608,35 @@ public class BetsyModel extends HierarchicalModel<BetsyEntity> {
 
         if (tuck < 0.5F && age % 37.0F < 4.0F) ear_l.yRot += 0.6F;
         if (tuck < 0.5F && age % 53.0F < 4.0F) ear_r.yRot -= 0.6F;
+    }
+
+    /** Остов: перекошен, волочит ногу, голову дёргает, провода болтаются. */
+    private void wreck(float age, float ph, float amt, float reach, float free, float run) {
+        float up = free * (1.0F - run);
+        body.zRot += (0.17F + Mth.sin(ph) * 0.12F * amt) * up;
+        body.yRot += 0.16F * up;
+        root.y += Math.max(0.0F, Mth.sin(ph)) * 1.1F * amt * up;
+        // Левая нога почти не гнётся
+        leg_l.xRot = Mth.lerp(0.65F * up, leg_l.xRot, -0.12F);
+        shin_l.xRot = Mth.lerp(0.65F * up, shin_l.xRot, 0.3F);
+        leg_l.zRot -= 0.12F * up;
+        // Левая рука висит, пока не тянется к жертве
+        float limp = up * (1.0F - reach);
+        arm_l.xRot = Mth.lerp(limp, arm_l.xRot, -0.42F + Mth.sin(ph + 0.8F) * 0.2F * amt);
+        arm_l.zRot = Mth.lerp(limp, arm_l.zRot, -0.05F);
+        fore_l.xRot = Mth.lerp(limp, fore_l.xRot, -0.08F + Mth.sin(age * 0.21F) * 0.06F);
+        // Короткие рывки головы, каждый раз в другую сторону
+        int step = (int) (age / 2.0F), seed = step / 9 * 7919 % 13;
+        float jerk = step % 9 < 3 && seed > 3 ? (seed - 8) * 0.09F * (step % 9 == 1 ? 1.0F : 0.6F) : 0.0F;
+        head.zRot += (0.26F + jerk) * free;
+        jaw.xRot += 0.18F + Math.max(0.0F, Mth.sin(age * 1.9F)) * (age % 47.0F < 14.0F ? 0.22F : 0.03F);
+        jaw.zRot = 0.2F;
+        key.zRot = age % 62.0F < 11.0F ? Mth.sin(age * 3.0F) * 0.15F : age * 0.5F; // ключ то клинит, то крутится
+        for (int i = 0; i < dangling.length; i++) {
+            float w = Mth.sin(age * (0.11F + 0.013F * i) + i * 1.7F) * 0.09F + Mth.sin(ph * 1.0F - i * 0.9F) * 0.3F * amt;
+            dangling[i].xRot += w * (i < 7 ? 1.0F : 0.4F);
+            dangling[i].zRot += Mth.cos(age * 0.09F + i * 2.3F) * 0.08F + Mth.sin(ph + i) * 0.12F * amt;
+        }
     }
 
     /** Взгляд вдоль look, side это направление вправо-влево модели. */

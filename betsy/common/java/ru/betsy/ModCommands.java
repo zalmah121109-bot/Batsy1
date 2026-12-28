@@ -98,6 +98,17 @@ public final class ModCommands {
                     if (e != null) e.breakPart(c.getSource().getLevel(), IntegerArgumentType.getInteger(c, "part") - 1);
                     return e == null ? 0 : 1;
                 })))
+                .then(Commands.literal("wreck").executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    if (nearest(p) == null) Director.spawn(p, 3);
+                    BetsyEntity e = nearest(p);
+                    if (e == null) {
+                        c.getSource().sendFailure(Component.translatable("commands.betsy.no_place"));
+                        return 0;
+                    }
+                    e.tearOpen(c.getSource().getLevel());
+                    return 1;
+                }))
                 .then(Commands.literal("repair").executes(c -> {
                     BetsyEntity e = nearest(c.getSource().getPlayerOrException());
                     if (e != null) e.repair();

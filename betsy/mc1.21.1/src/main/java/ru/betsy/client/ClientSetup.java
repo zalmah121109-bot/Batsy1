@@ -31,6 +31,7 @@ public final class ClientSetup {
 
     private static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(BetsyRenderer.LAYER, BetsyModel::createLayer);
+        event.registerLayerDefinition(BetsyRenderer.WRECK_LAYER, WreckLayer::create);
         event.registerLayerDefinition(BetsyRenderer.SWAMP_LAYER, SwampLayer::create);
         event.registerLayerDefinition(WinderRenderer.LAYER, WinderModel::createLayer);
         event.registerLayerDefinition(KeeperRenderer.LAYER, KeeperModel::createLayer);

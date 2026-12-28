@@ -126,9 +126,9 @@ public class BetsyEntity extends Monster {
     }
 
     // ---- Повреждения
-    public static final int EYE = 0, ARM_LEFT = 1, ARM_RIGHT = 2;
+    public static final int EYE = 0, ARM_LEFT = 1, ARM_RIGHT = 2, SHELL = 3;
     public static final int WHOLE = 0, BROKEN = 1, PATCHED = 2;
-    private static final int[] POWER = {1, 3, 9};
+    private static final int[] POWER = {1, 3, 9, 27};
     private final float[] wounds = new float[3];
 
     /** Состояние части. Хранится числом палочек в слоте ботинок: снаряжение игра сама передаёт клиенту. */
@@ -143,7 +143,7 @@ public class BetsyEntity extends Monster {
         setItemSlot(EquipmentSlot.FEET, code == 0 ? ItemStack.EMPTY : new ItemStack(Items.STICK, code + 1));
         setDropChance(EquipmentSlot.FEET, 0.0F);
         int lost = armsLost();
-        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.43D * (1.0D - 0.07D * lost));
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.43D * gait * (1.0D - 0.07D * lost));
         updateDamage();
     }
 
@@ -191,7 +191,69 @@ public class BetsyEntity extends Monster {
         }
     }
 
+    // ---- Остов: обшивка сорвана, механизм заедает
+    /** Ниже этого здоровья в погоне с неё слетает обшивка. */
+    private static final float TEAR_AT = 40.0F;
+    private double gait = 1.0D;
+    private int beat;
+
+    public boolean isWreck() {
+        return part(SHELL) == BROKEN;
+    }
+
+    /** Срывает обшивку. Дальше она хромает рывками, не летает и боится воды. */
+    public void tearOpen(ServerLevel level) {
+        if (isWreck() || !isAlive()) return;
+        stopClimb(level);
+        setNoGravity(false);
+        setPose(Pose.STANDING);
+        setShiftKeyDown(false);
+        if (stage != HUNT) startHunt();
+        setLeftHanded(false);
+        setPart(SHELL, BROKEN);
+        updateDamage();
+        setHealth(Math.max(getHealth(), 50.0F));
+        stunned = 45;
+        life = 40;
+        beat = 0;
+        double y = getY() + 1.5D;
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), y, getZ(), 90, 0.4D, 0.8D, 0.4D, 0.9D);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), y, getZ(), 40, 0.5D, 0.9D, 0.5D, 0.04D);
+        level.sendParticles(ParticleTypes.LAVA, getX(), y, getZ(), 14, 0.3D, 0.5D, 0.3D, 0.0D);
+        level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.NETHERITE_BLOCK.defaultBlockState()), getX(), y, getZ(), 120, 0.5D, 0.9D, 0.5D, 0.3D);
+        playSound(net.minecraft.sounds.SoundEvents.IRON_GOLEM_DAMAGE, 2.0F, 0.5F);
+        playSound(ModSounds.MORPH.get(), 2.0F, 0.75F);
+        playSound(ModSounds.SCREAM.get(), 1.8F, 0.6F);
+    }
+
+    /** Шестерни заедают: встаёт как вкопанная, потом дёргается вперёд быстрее обычного. */
+    private void tickWreck(ServerLevel level) {
+        beat++;
+        int t = beat % 62;
+        double now = t < 11 ? 0.12D : t < 40 ? 1.14D : 0.92D;
+        if (now != gait) {
+            gait = now;
+            getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.43D * gait * (1.0D - 0.07D * armsLost()));
+            if (t < 11) {
+                playSound(net.minecraft.sounds.SoundEvents.IRON_GOLEM_DAMAGE, 1.0F, 1.5F);
+                playSound(ModSounds.TICKING.get(), 1.3F, 0.6F);
+            }
+        }
+        if (t < 11) level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 1.6D, getZ(), 4, 0.3D, 0.5D, 0.3D, 0.35D);
+        // Теряет мелкие детали, по ним видно, где она прошла
+        if (beat % 170 == 90) spawnAtLocation(new ItemStack(Items.IRON_NUGGET));
+        // Вода заливает открытую печь
+        if (isInWaterOrRain() && beat % 20 == 0) {
+            boolean deep = isInWater();
+            level.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 1.6D, getZ(), deep ? 16 : 5, 0.3D, 0.5D, 0.3D, 0.04D);
+            playSound(net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH, deep ? 0.8F : 0.3F, 0.7F);
+            if (deep) hurt(damageSources().drown(), 10.0F);
+        }
+    }
+
     public void repair() {
+        setPart(SHELL, WHOLE);
+        gait = 1.0D;
         for (int i = 0; i < 3; i++) {
             setPart(i, WHOLE);
             wounds[i] = 0.0F;
@@ -328,11 +390,11 @@ public class BetsyEntity extends Monster {
 
     /** Болотная форма для погони. Используется готовый флаг моба «левша», он сам передаётся клиенту. */
     public boolean isSecondForm() {
-        return isLeftHanded();
+        return isLeftHanded() && !isWreck();
     }
 
     private void transform(ServerLevel level) {
-        if (isSecondForm()) return;
+        if (isSecondForm() || isWreck()) return;
         setLeftHanded(true);
         // Болотная бьёт чуть сильнее
         updateDamage();
@@ -696,6 +758,10 @@ public class BetsyEntity extends Monster {
             double x = getRandomX(0.5D), y = getY() + 0.8D + getRandom().nextDouble() * 1.8D, z = getRandomZ(0.5D);
             level().addParticle(ParticleTypes.SMOKE, x, y, z, 0.0D, 0.03D, 0.0D);
             if (isAggressive()) level().addParticle(ParticleTypes.SMALL_FLAME, x, y, z, 0.0D, 0.02D, 0.0D);
+            if (isWreck()) {
+                level().addParticle(ParticleTypes.ELECTRIC_SPARK, x, y, z, getRandom().nextGaussian() * 0.12D, 0.12D, getRandom().nextGaussian() * 0.12D);
+                if (getRandom().nextInt(3) == 0) level().addParticle(ParticleTypes.LARGE_SMOKE, x, y + 0.4D, z, 0.0D, 0.05D, 0.0D);
+            }
         }
     }
 
@@ -714,6 +780,7 @@ public class BetsyEntity extends Monster {
             if (life > 20) vanish(level);
             return;
         }
+        if (isWreck()) tickWreck(level);
         if (isHanging()) {
             if (!tickSun(level)) tickHang(level, target);
             return;
@@ -950,7 +1017,7 @@ public class BetsyEntity extends Monster {
             return;
         }
         // Далёкую жертву на открытом месте догоняет по воздуху
-        if (swoopCooldown == 0 && armsLost() == 0 && silence < 30 && onGround() && distanceTo(target) > 17 && distanceTo(target) < 48
+        if (swoopCooldown == 0 && !isWreck() && armsLost() == 0 && silence < 30 && onGround() && distanceTo(target) > 17 && distanceTo(target) < 48
                 && level.canSeeSky(blockPosition().above(2)) && level.canSeeSky(target.blockPosition().above()) && hasLineOfSight(target)) {
             swoopCooldown = 260;
             flyPath = null;
@@ -1011,7 +1078,7 @@ public class BetsyEntity extends Monster {
     /** Игрок выше, и к нему есть путь по воздуху: прямой или в обход веток и крыш. */
     private boolean canFlyTo(ServerLevel level, Player target) {
         flyPath = null;
-        if (target.getY() - getY() < 1.4D || armsLost() > 0) return false;
+        if (target.getY() - getY() < 1.4D || armsLost() > 0 || isWreck()) return false;
         if (hasLineOfSight(target)) return true;
         flyPath = Crawl.fly(level, blockPosition(), target.blockPosition());
         return flyPath != null;
@@ -1502,7 +1569,10 @@ public class BetsyEntity extends Monster {
         if (isHanging() && !level().isClientSide) drop(source.getEntity() instanceof Player p ? p : null);
         if (isHiding() && source.getEntity() instanceof Player p && !level().isClientSide) pounce(p);
         boolean hit = super.hurt(source, amount * 0.5F);
-        if (hit && level() instanceof ServerLevel level && isAlive()) wound(level, source, amount);
+        if (hit && level() instanceof ServerLevel level && isAlive()) {
+            wound(level, source, amount);
+            if (stage == HUNT && !isWreck() && !isHiding() && getHealth() <= TEAR_AT) tearOpen(level);
+        }
         return hit;
     }
 
