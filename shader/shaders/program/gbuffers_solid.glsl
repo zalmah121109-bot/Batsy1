@@ -128,6 +128,9 @@ void main() {
     col.rgb = mix(col.rgb, entityColor.rgb, entityColor.a);
   #endif
     if (col.a < 0.1) discard;
+    #ifdef EMISSIVE
+    if (max(col.r, max(col.g, col.b)) < 0.03) discard; // glow layers are additive in vanilla: black means nothing
+    #endif
   #ifndef TERRAIN
     // translucent parts of entities become a dither pattern that TAA blends
     if (col.a < 0.95 && col.a < ditherAt(gl_FragCoord.xy, 5)) discard;

@@ -13,7 +13,7 @@ public final class ModCommands {
     private static BetsyEntity nearest(ServerPlayer p) {
         BetsyEntity best = null;
         for (BetsyEntity e : p.serverLevel().getEntitiesOfClass(BetsyEntity.class, p.getBoundingBox().inflate(48.0D))) {
-            if (best == null || e.distanceToSqr(p) < best.distanceToSqr(p)) best = e;
+            if (e.isAlive() && (best == null || e.distanceToSqr(p) < best.distanceToSqr(p))) best = e;
         }
         return best;
     }
