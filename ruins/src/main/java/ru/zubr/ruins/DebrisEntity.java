@@ -60,7 +60,7 @@ public class DebrisEntity extends FallingBlockEntity {
         BlockState state = getBlockState();
         float weight = Matter.wood(state) ? 0.9F : state.getSoundType() == SoundType.WOOL ? 0.1F : state.getSoundType() == SoundType.METAL || state.getSoundType() == SoundType.NETHERITE_BLOCK ? 1.5F : 1.0F;
         float damage = Math.min(60.0F, (8.0F + (float) Math.max(0.0D, top - getY()) * 5.5F) * weight);
-        AABB way = getBoundingBox().inflate(0.05D, 0.0D, 0.05D).expandTowards(0.0D, -Math.min(1.0D, speed), 0.0D);
+        AABB way = getBoundingBox().inflate(0.35D, 0.0D, 0.35D).expandTowards(0.0D, -Math.min(1.0D, speed), 0.0D);
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, way, e -> e.isAlive() && !e.isSpectator())) {
             if (!struck.add(e.getId()) || e.invulnerableTime > 15) continue; // каждый обломок бьёт один раз
             e.invulnerableTime = 0; // иначе из сотни обломков засчитался бы один
