@@ -216,7 +216,7 @@ void main() {
 #if defined TERRAIN && defined PUDDLES
     if (wetness > 0.01 && !plant && blockId != ID_LAVA && blockId != ID_FIRE) {
         vec3 wp = playerPos + cameraPosition;
-        float open = smoothstep(0.90, 0.96, lm.y) * wetness;
+        float open = smoothstep(0.90, 0.96, lm.y) * wetness * (1.0 - max(zubrDry, zubrCold)); // sand storms and snow do not wet the ground
         float n = textureLod(noisetex, wp.xz / 62.0, 0.0).g * 0.7 + textureLod(noisetex, wp.zx / 19.0, 0.0).g * 0.3;
         float up = smoothstep(0.7, 0.95, geoN.y);
         float puddle = up * smoothstep(0.47, 0.60, n) * open;
