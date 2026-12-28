@@ -1,0 +1,21 @@
+{
+ "item.zubrruins.sledgehammer": "Кувалда",
+ "item.zubrruins.sledgehammer.tip": "Сносит кусок стены 3 на 3. Крадучись: один блок",
+ "item.zubrruins.spirit_level": "Строительный уровень",
+ "item.zubrruins.spirit_level.tip": "Покажет, где постройка вот-вот рухнет",
+ "entity.zubrruins.debris": "Обломок",
+ "zubrruins.gauge.ground": "Земля. Никуда не денется",
+ "zubrruins.gauge.nothing": "Это ничего не держит",
+ "zubrruins.gauge.loose": "Висит ни на чём",
+ "zubrruins.gauge.reach": "Вынос от опоры: %s из %s",
+ "zubrruins.command.nothing": "Посмотри на постройку",
+ "zubrruins.command.here": "Рушится блоков: %s",
+ "zubrruins.command.on": "Разрушения включены",
+ "zubrruins.command.off": "Разрушения выключены",
+ "gamerule.zubrRuins": "Постройки рушатся без опоры",
+ "subtitles.zubrruins.creak": "Скрипят балки",
+ "subtitles.zubrruins.crack": "Трещит кладка",
+ "subtitles.zubrruins.collapse": "Рушится постройка",
+ "subtitles.zubrruins.thud": "Падает обломок",
+ "subtitles.zubrruins.quake": "Дрожит земля"
+}

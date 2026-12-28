@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="zubrruins"
+version="1.0.0"
+displayName="Zubr Ruins"
+description='''Постройки держатся на опорах и рушатся, если их подрубить.'''
+
+[[dependencies.zubrruins]]
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.zubrruins]]
+    modId="minecraft"
+    type="required"
+    versionRange="[1.21.1]"
+    ordering="NONE"
+    side="BOTH"
+
+[[mixins]]
+config="zubrruins.mixins.json"

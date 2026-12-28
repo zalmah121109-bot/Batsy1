@@ -1,0 +1,1 @@
+{"type": "minecraft:crafting_shaped", "category": "equipment", "pattern": ["PGP"], "key": {"P": {"tag": "minecraft:planks"}, "G": {"item": "minecraft:glass"}}, "result": {"id": "zubrruins:spirit_level", "count": 1}}

@@ -1,0 +1,21 @@
+{
+ "item.zubrruins.sledgehammer": "Sledgehammer",
+ "item.zubrruins.sledgehammer.tip": "Knocks out a 3 by 3 piece of wall. Sneak: one block",
+ "item.zubrruins.spirit_level": "Spirit Level",
+ "item.zubrruins.spirit_level.tip": "Shows where a building is about to give way",
+ "entity.zubrruins.debris": "Debris",
+ "zubrruins.gauge.ground": "Ground. It is not going anywhere",
+ "zubrruins.gauge.nothing": "This holds nothing up",
+ "zubrruins.gauge.loose": "Hangs on nothing",
+ "zubrruins.gauge.reach": "Reach from support: %s of %s",
+ "zubrruins.command.nothing": "Look at a building",
+ "zubrruins.command.here": "Blocks collapsing: %s",
+ "zubrruins.command.on": "Collapses are on",
+ "zubrruins.command.off": "Collapses are off",
+ "gamerule.zubrRuins": "Buildings collapse without support",
+ "subtitles.zubrruins.creak": "Beams creak",
+ "subtitles.zubrruins.crack": "Masonry cracks",
+ "subtitles.zubrruins.collapse": "Building collapses",
+ "subtitles.zubrruins.thud": "Debris lands",
+ "subtitles.zubrruins.quake": "Ground trembles"
+}

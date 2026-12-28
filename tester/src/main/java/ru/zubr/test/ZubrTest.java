@@ -68,7 +68,7 @@ public class ZubrTest {
         if (done) return;
         if (p == null || p.isRemoved()) { var l = e.getServer().getPlayerList().getPlayers(); if (l.isEmpty()) return; p = l.get(0); w = p.serverLevel(); }
         if (++warm < 60) return;
-        if (steps == null) { steps = LOOK ? look() : logic(); cmd("gamerule doMobSpawning false"); cmd("gamerule doDaylightCycle false"); cmd("gamerule doWeatherCycle false"); cmd("gamerule sendCommandFeedback false"); cmd("gamerule doImmediateRespawn true"); log("world ready"); next(); }
+        if (steps == null) { steps = LOOK ? ruinLook() : ruins(); cmd("gamerule doMobSpawning false"); cmd("gamerule doDaylightCycle false"); cmd("gamerule doWeatherCycle false"); cmd("gamerule sendCommandFeedback false"); cmd("gamerule doImmediateRespawn true"); log("world ready"); next(); }
         if (idx >= steps.size()) { log("ALL DONE"); done = true; return; }
         Step s = steps.get(idx); w = p.serverLevel();
         if (t == 0) { p.setHealth(20); p.getFoodData().setFoodLevel(20); s.start.run(); from = frames; }
@@ -176,6 +176,45 @@ public class ZubrTest {
         l.add(new Step("betsy-wreck-dies", 300, 0, () -> { Entity e = it; e.hurt(w.damageSources().playerAttack(p), 900); }, n -> n > 200 ? it.isRemoved() ? "ok fell apart" : "FAIL still here" : null));
         return l;
     }
+    // ---------------------------------------------------------------- разрушения
+    static BlockPos o; static int whole; static long worst;
+    static int solid(BlockPos c, int r, int y0, int y1) { int k = 0; for (int x = -r; x <= r; x++) for (int y = y0; y <= y1; y++) for (int z = -r; z <= r; z++) if (!w.getBlockState(c.offset(x, y, z)).isAir()) k++; return k; }
+    static void flat(BlockPos c, int r) { for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) for (int y = -4; y <= 22; y++) w.setBlock(c.offset(x, y, z), st(y < -1 ? Blocks.DIRT : y < 0 ? Blocks.GRASS_BLOCK : Blocks.AIR), 2); }
+    static void table(BlockPos c) { for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) w.setBlock(c.offset(x, 5, z), st(Blocks.OAK_PLANKS), 2); for (int x = -3; x <= 3; x += 6) for (int z = -3; z <= 3; z += 6) for (int y = 0; y < 5; y++) w.setBlock(c.offset(x, y, z), st(Blocks.OAK_LOG), 2); }
+    /** Двухэтажный дом: каменный низ, деревянный верх, ступенчатая крыша. */
+    static void house(BlockPos c) {
+        for (int x = -6; x <= 6; x++) for (int z = -5; z <= 5; z++) { boolean wall = Math.abs(x) == 6 || Math.abs(z) == 5, post = Math.abs(x) == 6 && Math.abs(z) == 5 || wall && x % 3 == 0 && Math.abs(z) == 5;
+            for (int y = 0; y <= 9; y++) { net.minecraft.world.level.block.Block b = y == 0 || y == 5 ? (wall ? Blocks.STONE_BRICKS : Blocks.SPRUCE_PLANKS) : post ? (y < 5 ? Blocks.COBBLESTONE : Blocks.OAK_LOG) : !wall ? Blocks.AIR : (y % 5 == 2 || y % 5 == 3) && (x + z) % 2 == 0 ? Blocks.GLASS : y < 5 ? Blocks.STONE_BRICKS : Blocks.OAK_PLANKS; w.setBlock(c.offset(x, y, z), st(b), 2); } }
+        for (int k = 0; k <= 6; k++) for (int x = -7; x <= 7; x++) for (int s = -1; s <= 1; s += 2) w.setBlock(c.offset(x, 10 + k, s * (6 - k)), st(Blocks.DARK_OAK_PLANKS), 2);
+        for (int k = 0; k < 6; k++) for (int z = -(5 - k); z <= 5 - k; z++) for (int x = -6; x <= 6; x += 12) w.setBlock(c.offset(x, 10 + k, z), st(Blocks.OAK_PLANKS), 2);
+    }
+    static List<Step> ruins() {
+        List<Step> l = new ArrayList<>();
+        l.add(new Step("ruin-nature", 120, 0, () -> { p.setGameMode(GameType.CREATIVE); clear(); w.setDayTime(3000); o = biome("plains"); tp(o.offset(0, 0, -14), 0, 0); for (int x = 0; x < 6; x++) for (int y = 1; y < 9; y++) for (int z = 0; z < 6; z++) w.destroyBlock(o.offset(x, -y, z), false); }, n -> n > 100 ? count("debris") == 0 ? "ok nothing fell" : "FAIL " + count("debris") : null));
+        l.add(new Step("ruin-table-one", 160, 0, () -> { flat(o, 16); table(o); whole = solid(o, 6, 5, 5); w.destroyBlock(o.offset(3, 0, 3), false); }, n -> { if (n < 150) return null; int k = solid(o, 6, 5, 5); return k < whole && k > whole / 3 ? "ok " + whole + " -> " + k : "FAIL " + whole + " -> " + k; }));
+        l.add(new Step("ruin-table-all", 200, 0, () -> { for (int x = -3; x <= 3; x += 6) for (int z = -3; z <= 3; z += 6) w.destroyBlock(o.offset(x, 1, z), false); }, n -> { if (n < 180) return null; int k = solid(o, 6, 5, 5); return k == 0 && count("debris") == 0 ? "ok all down, rubble " + solid(o, 8, 0, 4) : "FAIL left " + k + " flying " + count("debris"); }));
+        l.add(new Step("ruin-floating", 80, 0, () -> { flat(o, 16); for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) w.setBlock(o.offset(x, 8, z), st(Blocks.OAK_PLANKS), 2); w.destroyBlock(o.above(8), false); }, n -> n < 70 ? null : solid(o, 4, 8, 8) == 48 ? "ok stays" : "FAIL " + solid(o, 4, 8, 8)));
+        l.add(new Step("ruin-careful", 80, 0, () -> { flat(o, 16); table(o); whole = solid(o, 6, 5, 5); p.setShiftKeyDown(true); p.gameMode.destroyBlock(o.offset(3, 0, 3)); p.setShiftKeyDown(false); }, n -> n < 70 ? null : solid(o, 6, 5, 5) == whole ? "ok stands" : "FAIL " + solid(o, 6, 5, 5)));
+        l.add(new Step("ruin-undermine", 160, 0, () -> { flat(o, 16); for (int y = 0; y < 7; y++) w.setBlock(o.above(y), st(Blocks.STONE_BRICKS), 2); w.destroyBlock(o.below(), false); }, n -> n < 80 ? null : w.getBlockState(o.above(6)).isAir() ? "ok sank" : "FAIL hangs"));
+        l.add(new Step("ruin-tree", 160, 0, () -> { flat(o, 16); for (int y = 0; y < 8; y++) w.setBlock(o.above(y), st(Blocks.OAK_LOG), 2); w.destroyBlock(o, false); }, n -> n < 90 ? null : w.getBlockState(o.above(7)).isAir() ? "ok felled" : "FAIL hangs"));
+        l.add(new Step("ruin-hammer", 120, 0, () -> { flat(o, 16); for (int x = -4; x <= 4; x++) for (int y = 0; y < 5; y++) w.setBlock(o.offset(x, y, 0), st(Blocks.BRICKS), 2); cmd("item replace entity @s weapon.mainhand with zubrruins:sledgehammer"); p.connection.teleport(o.getX() + .5, o.getY(), o.getZ() - 2.5, 0, 0); }, n -> { if (n == 10) p.gameMode.destroyBlock(o.above(2)); if (n < 14) return null; int k = 0; for (int x = -1; x <= 1; x++) for (int y = 1; y <= 3; y++) if (w.getBlockState(o.offset(x, y, 0)).isAir()) k++; return k == 9 ? "ok 3x3" : "FAIL " + k; }));
+        l.add(new Step("ruin-house-stands", 80, 0, () -> { flat(o, 18); house(o); tp(o.offset(0, 0, -17), 0, -8); whole = solid(o, 8, 0, 17); w.destroyBlock(o.offset(1, 1, 5), false); }, n -> n < 70 ? null : solid(o, 8, 0, 17) > whole - 6 ? "ok one hole, " + whole + " -> " + solid(o, 8, 0, 17) : "FAIL " + whole + " -> " + solid(o, 8, 0, 17)));
+        l.add(new Step("ruin-house-tnt", 320, 0, () -> { worst = 0; w.explode(null, o.getX() - 5, o.getY() + 1.5, o.getZ() - 4, 6F, net.minecraft.world.level.Level.ExplosionInteraction.TNT); }, n -> { worst = Math.max(worst, w.getServer().getAverageTickTimeNanos() / 1000000); if (n == 24 || n == 40 || n == 300) SHOTS.add("logic-house-" + n); return n > 305 ? solid(o, 8, 6, 17) < whole * .45 ? "ok upper part left " + solid(o, 8, 6, 17) + " of " + whole + ", tick " + worst + " ms" : "partly " + solid(o, 8, 6, 17) + " of " + whole + ", tick " + worst + " ms" : null; }));
+        l.add(new Step("ruin-command", 200, 0, () -> { flat(o, 18); house(o); p.connection.teleport(o.getX() + .5, o.getY(), o.getZ() - 15, 0, -10); }, n -> { if (n == 10) { cmd("ruin here"); worst = 0; } worst = Math.max(worst, w.getServer().getAverageTickTimeNanos() / 1000000); return n < 190 ? null : solid(o, 8, 9, 17) < 20 ? "ok flattened, tick " + worst + " ms" : "FAIL " + solid(o, 8, 9, 17); }));
+        l.add(new Step("ruin-quake", 420, 0, () -> { flat(o, 18); house(o); whole = solid(o, 8, 0, 17); p.connection.teleport(o.getX() + .5, o.getY(), o.getZ() - 12, 0, -10); cmd("ruin quake 12"); }, n -> n < 400 ? null : solid(o, 8, 0, 17) < whole ? "ok " + whole + " -> " + solid(o, 8, 0, 17) : "FAIL untouched"));
+        return l;
+    }
+    static List<Step> ruinLook() {
+        List<Step> l = new ArrayList<>();
+        l.add(new Step("0-load", 100, 150, () -> { p.setGameMode(GameType.CREATIVE); clear(); w.setDayTime(2200); o = biome("plains"); flat(o, 18); house(o); tp(o.offset(-13, 1, -17), -36, -8); }, n -> null));
+        l.add(shot("h-house", () -> {}));
+        l.add(new Step("i-crack", 60, 60, () -> w.explode(null, o.getX() - 5, o.getY() + 1.5, o.getZ() - 4, 6F, net.minecraft.world.level.Level.ExplosionInteraction.TNT), n -> { if (n == 34) cmd("tick freeze"); return null; }));
+        l.add(new Step("j-fall", 60, 60, () -> cmd("tick unfreeze"), n -> { if (n == 9) cmd("tick freeze"); return null; }));
+        l.add(new Step("k-fall", 60, 60, () -> cmd("tick unfreeze"), n -> { if (n == 9) cmd("tick freeze"); return null; }));
+        l.add(new Step("l-ruins", 160, 90, () -> cmd("tick unfreeze"), n -> null));
+        return l;
+    }
+
     static Entity it;
     static boolean wreck(Entity e) { try { return (boolean) e.getClass().getMethod("isWreck").invoke(e); } catch (Exception x) { throw new RuntimeException(x); } }
     static Entity one(String n) { for (Entity e : w.getAllEntities()) if (e.getType().toString().contains(n)) return e; return null; }

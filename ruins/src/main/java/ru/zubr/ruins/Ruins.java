@@ -1,0 +1,332 @@
+package ru.zubr.ruins;
+
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/** Следит за сломанными блоками, ищет потерявшее опору и роняет его. */
+public final class Ruins {
+    private Ruins() {}
+
+    /** Больше стольких обломков сразу в воздухе не держим: остальное крошится на месте. */
+    private static final int MOST = 420;
+
+    private record Piece(BlockState state, long due, Vec3 from) {}
+
+    private static final class Site {
+        final Map<BlockPos, BlockState> gone = new LinkedHashMap<>();
+        final Set<BlockPos> careful = new HashSet<>();
+        final Map<BlockPos, Piece> queue = new HashMap<>();
+        final Map<BlockPos, Long> landed = new HashMap<>();
+        int flying, dust, sounds, chain, quake;
+        BlockPos center = BlockPos.ZERO;
+    }
+
+    private static final Map<ServerLevel, Site> SITES = new WeakHashMap<>();
+    private static boolean busy, hammering;
+
+    private static Site site(ServerLevel level) {
+        return SITES.computeIfAbsent(level, l -> new Site());
+    }
+
+    // ---------------------------------------------------------------- что сломали
+
+    public static void changed(ServerLevel level, BlockPos pos, BlockState old, BlockState now) {
+        if (busy || !level.getServer().isSameThread() || !level.getGameRules().getBoolean(ZubrRuins.RULE)) return;
+        int was = Matter.of(old);
+        if (was == Matter.NOTHING || Matter.of(now) != Matter.NOTHING) return;
+        Site s = site(level);
+        if (s.careful.remove(pos) || s.gone.size() > 4000) return;
+        if (was == Matter.GROUND) {
+            // Подкоп важен, только если на этой земле что-то стоит
+            boolean carries = false;
+            for (Direction d : Direction.values()) carries |= Matter.of(level.getBlockState(pos.relative(d))) > 0;
+            if (!carries) return;
+        }
+        s.gone.putIfAbsent(pos.immutable(), old);
+    }
+
+    public static void breaking(BlockEvent.BreakEvent e) {
+        if (!(e.getLevel() instanceof ServerLevel level) || !(e.getPlayer() instanceof ServerPlayer p) || e.isCanceled()) return;
+        if (p.isShiftKeyDown()) {
+            site(level).careful.add(e.getPos().immutable()); // разбирает аккуратно, подпирая
+            return;
+        }
+        if (hammering || !(p.getMainHandItem().getItem() instanceof HammerItem) || Matter.of(e.getState()) == Matter.NOTHING) return;
+        Vec3 look = p.getLookAngle();
+        Direction face = Direction.getNearest(look.x, look.y, look.z);
+        BlockPos at = e.getPos();
+        level.playSound(null, at, ZubrRuins.THUD.get(), SoundSource.BLOCKS, 0.8F, 1.2F);
+        hammering = true;
+        try {
+            for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+                if (a == 0 && b == 0) continue;
+                BlockPos q = switch (face.getAxis()) {
+                    case X -> at.offset(0, a, b);
+                    case Y -> at.offset(a, 0, b);
+                    default -> at.offset(a, b, 0);
+                };
+                BlockState st = level.getBlockState(q);
+                if (Matter.of(st) != Matter.NOTHING && st.getDestroySpeed(level, q) >= 0.0F && st.getDestroySpeed(level, q) < 40.0F) p.gameMode.destroyBlock(q);
+            }
+        } finally {
+            hammering = false;
+        }
+    }
+
+    // ---------------------------------------------------------------- каждый тик
+
+    public static void levelTick(LevelTickEvent.Post e) {
+        if (!(e.getLevel() instanceof ServerLevel level)) return;
+        Site s = SITES.get(level);
+        if (s == null) return;
+        long now = level.getGameTime();
+        s.dust = s.sounds = 0;
+        if (now % 200 == 0) {
+            s.chain = 0;
+            s.landed.values().removeIf(t -> now - t > 400);
+        }
+        if (now % 20 == 0) s.flying = level.getEntities(ZubrRuins.DEBRIS.get(), x -> true).size();
+        if (s.quake > 0) quake(level, s);
+        if (!s.gone.isEmpty()) {
+            Map<BlockPos, BlockState> gone = new LinkedHashMap<>(s.gone);
+            s.gone.clear();
+            check(level, s, gone, now);
+        }
+        s.careful.clear();
+        if (!s.queue.isEmpty()) fall(level, s, now);
+    }
+
+    private static void check(ServerLevel level, Site s, Map<BlockPos, BlockState> gone, long now) {
+        // Блок могли сразу поставить обратно
+        gone.keySet().removeIf(p -> Matter.of(level.getBlockState(p)) != Matter.NOTHING);
+        if (gone.isEmpty()) return;
+        Set<BlockPos> seeds = new LinkedHashSet<>();
+        double x = 0, y = 0, z = 0;
+        for (BlockPos p : gone.keySet()) {
+            x += p.getX() + 0.5D;
+            y += p.getY() + 0.5D;
+            z += p.getZ() + 0.5D;
+            seeds.add(p);
+            for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) seeds.add(q.immutable());
+        }
+        Stress stress = new Stress(level, gone, seeds);
+        stress.solve();
+        List<BlockPos> fail = stress.failing();
+        fail.removeIf(s.queue::containsKey);
+        if (!fail.isEmpty()) collapse(level, s, fail, new Vec3(x, y, z).scale(1.0D / gone.size()), now);
+    }
+
+    /** Сначала трещит, потом волной от пролома сыплется вниз. */
+    private static void collapse(ServerLevel level, Site s, List<BlockPos> fail, Vec3 from, long now) {
+        RandomSource r = level.random;
+        int n = fail.size();
+        fail.sort(Comparator.comparingInt(BlockPos::getY));
+        boolean big = n >= 8;
+        int wait = big ? 12 + Math.min(14, n / 20) : 2, timber = 0;
+        Map<BlockPos, Long> due = new HashMap<>();
+        for (BlockPos p : fail) {
+            BlockState st = level.getBlockState(p);
+            if (Matter.wood(st)) timber++;
+            double d = Math.sqrt(p.distToCenterSqr(from));
+            long t = now + wait + (long) (Math.min(d, 24.0D) * 1.1D) + r.nextInt(big ? 4 : 2);
+            t = Math.max(t, due.getOrDefault(p.below(), 0L)); // не раньше того, что под ним
+            due.put(p, t);
+            s.queue.put(p, new Piece(st, t, from));
+        }
+        BlockPos at = BlockPos.containing(from);
+        if (big) {
+            level.playSound(null, at, timber * 2 > n ? ZubrRuins.CREAK.get() : ZubrRuins.CRACK.get(), SoundSource.BLOCKS, 2.0F, 0.85F + r.nextFloat() * 0.25F);
+            for (int i = 0; i < Math.min(30, n / 3); i++) puff(level, s, fail.get(r.nextInt(n)), 1, 0.25D, -0.4D);
+            shake(level, from, 0.25F);
+        } else level.playSound(null, at, ZubrRuins.CRACK.get(), SoundSource.BLOCKS, 0.6F, 1.2F + r.nextFloat() * 0.3F);
+        s.center = at;
+    }
+
+    private static void fall(ServerLevel level, Site s, long now) {
+        List<Map.Entry<BlockPos, Piece>> ready = new ArrayList<>();
+        for (Iterator<Map.Entry<BlockPos, Piece>> it = s.queue.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<BlockPos, Piece> en = it.next();
+            if (en.getValue().due > now) continue;
+            ready.add(Map.entry(en.getKey(), en.getValue()));
+            it.remove();
+        }
+        if (ready.isEmpty()) return;
+        ready.sort(Comparator.comparingInt(en -> en.getKey().getY()));
+        RandomSource r = level.random;
+        int count = 0;
+        Vec3 mid = Vec3.ZERO;
+        busy = true;
+        try {
+            for (Map.Entry<BlockPos, Piece> en : ready) {
+                BlockPos p = en.getKey();
+                Piece piece = en.getValue();
+                if (!level.isLoaded(p)) continue;
+                BlockState st = level.getBlockState(p);
+                if (st.getBlock() != piece.state.getBlock()) continue;
+                count++;
+                mid = mid.add(Vec3.atCenterOf(p));
+                if (st.hasBlockEntity()) level.destroyBlock(p, true); // сундук высыпает вещи
+                else if (Matter.glass(st) || s.flying >= MOST || level.getBlockState(p.below()).liquid() && r.nextBoolean()) level.destroyBlock(p, false);
+                else {
+                    level.setBlock(p, level.getFluidState(p).createLegacyBlock(), 3);
+                    Vec3 away = Vec3.atCenterOf(p).subtract(piece.from).multiply(1, 0, 1);
+                    double l = away.length();
+                    away = l < 0.1D ? Vec3.ZERO : away.scale(0.045D / l);
+                    DebrisEntity.drop(level, p, Matter.rubble(st, r.nextFloat()), new Vec3(away.x + r.nextGaussian() * 0.018D, -0.02D, away.z + r.nextGaussian() * 0.018D));
+                    s.flying++;
+                }
+                if (r.nextInt(3) == 0) puff(level, s, p, 1, 0.35D, 0.0D);
+                // То, что успело упасть сверху, летит следом
+                BlockPos up = p.above();
+                if (s.landed.remove(up) != null && !s.queue.containsKey(up)) s.queue.put(up, new Piece(level.getBlockState(up), now + 1, piece.from));
+            }
+        } finally {
+            busy = false;
+        }
+        if (count >= 6) {
+            mid = mid.scale(1.0D / count);
+            if (now % 4 == 0) sound(level, s, mid, ZubrRuins.COLLAPSE.get(), Math.min(3.0F, 1.0F + count / 25.0F), 0.8F + r.nextFloat() * 0.3F);
+            shake(level, mid, Math.min(1.0F, 0.25F + count / 60.0F));
+        }
+    }
+
+    static void landed(ServerLevel level, DebrisEntity e, double height) {
+        Site s = site(level);
+        if (s.flying > 0) s.flying--;
+        BlockPos p = e.blockPosition();
+        s.landed.put(p.immutable(), level.getGameTime());
+        RandomSource r = level.random;
+        if (height < 0.6D) return;
+        puff(level, s, p, height > 3.0D ? 3 : 1, 0.6D, 0.0D);
+        if (r.nextInt(3) == 0) sound(level, s, e.position(), ZubrRuins.THUD.get(), (float) Math.min(1.6D, 0.4D + height * 0.12D), (Matter.wood(e.getBlockState()) ? 1.35F : 0.85F) + r.nextFloat() * 0.2F);
+        // Тяжёлое пробивает перекрытие под собой, и оно может потянуть за собой остальное
+        BlockPos b = p.below();
+        BlockState under = level.getBlockState(b);
+        int kind = Matter.of(under);
+        if (kind <= 0 || height < 3.5D || s.landed.containsKey(b) || s.chain >= 60) return;
+        double chance = Matter.glass(under) ? 1.0D : (Matter.wood(under) ? 0.16D : 0.06D) * Math.min(2.5D, height / 5.0D) * (Matter.wood(e.getBlockState()) ? 0.5D : 1.0D);
+        if (r.nextDouble() < chance) {
+            s.chain++;
+            level.destroyBlock(b, false);
+        }
+    }
+
+    // ---------------------------------------------------------------- пыль, звук, тряска
+
+    private static void puff(ServerLevel level, Site s, BlockPos p, int count, double spread, double dy) {
+        if (s.dust++ > 50) return;
+        BlockState st = level.getBlockState(p);
+        if (st.isAir()) st = level.getBlockState(p.below());
+        int c = st.getMapColor(level, p).col;
+        // Пыль светлее и серее самого блока
+        int red = Mth.lerpInt(0.55F, c >> 16 & 255, 176), green = Mth.lerpInt(0.55F, c >> 8 & 255, 168), blue = Mth.lerpInt(0.55F, c & 255, 156);
+        level.sendParticles(ColorParticleOption.create(ZubrRuins.DUST.get(), 0xFF000000 | red << 16 | green << 8 | blue), p.getX() + 0.5D, p.getY() + 0.5D + dy, p.getZ() + 0.5D, count, spread, 0.2D, spread, 0.02D);
+    }
+
+    private static void sound(ServerLevel level, Site s, Vec3 at, SoundEvent what, float volume, float pitch) {
+        if (s.sounds++ < 3) level.playSound(null, at.x, at.y, at.z, what, SoundSource.BLOCKS, volume, pitch);
+    }
+
+    private static void shake(ServerLevel level, Vec3 at, float power) {
+        for (ServerPlayer p : level.players()) {
+            float near = (float) (1.0D - Math.sqrt(p.distanceToSqr(at)) / 44.0D) * power;
+            if (near > 0.03F) PacketDistributor.sendToPlayer(p, new Shake(near));
+        }
+    }
+
+    // ---------------------------------------------------------------- землетрясение и команды
+
+    private static void quake(ServerLevel level, Site s) {
+        s.quake--;
+        RandomSource r = level.random;
+        Vec3 mid = Vec3.atCenterOf(s.center);
+        if (s.quake % 60 == 0) level.playSound(null, s.center, ZubrRuins.QUAKE.get(), SoundSource.AMBIENT, 4.0F, 0.9F + r.nextFloat() * 0.2F);
+        if (s.quake % 4 == 0) shake(level, mid, 0.55F);
+        for (int i = 0; i < 6; i++) {
+            BlockPos p = s.center.offset(r.nextInt(57) - 28, -8, r.nextInt(57) - 28);
+            if (!level.isLoaded(p)) continue;
+            // Выбивает нижний блок стены или столба
+            for (int y = 0; y < 26; y++, p = p.above()) {
+                BlockState st = level.getBlockState(p);
+                if (Matter.of(st) <= 0 || Matter.of(level.getBlockState(p.below())) != Matter.GROUND || Matter.of(level.getBlockState(p.above())) <= 0) continue;
+                if (r.nextInt(3) == 0) level.destroyBlock(p, false);
+                break;
+            }
+        }
+    }
+
+    /** Рушит всё, что связано с этим блоком, но не дальше radius. Возвращает число блоков. */
+    public static int topple(ServerLevel level, BlockPos at, int radius) {
+        if (Matter.of(level.getBlockState(at)) <= 0) return 0;
+        Site s = site(level);
+        Stress stress = new Stress(level, Map.of(), List.of(at));
+        List<BlockPos> all = new ArrayList<>();
+        int low = Integer.MAX_VALUE;
+        for (int i = 0; i < stress.cells.size(); i++) {
+            BlockPos p = BlockPos.of(stress.cells.getLong(i));
+            if (p.distSqr(at) > radius * radius || s.queue.containsKey(p)) continue;
+            all.add(p);
+            low = Math.min(low, p.getY());
+        }
+        if (!all.isEmpty()) collapse(level, s, all, new Vec3(at.getX() + 0.5D, low, at.getZ() + 0.5D), level.getGameTime());
+        return all.size();
+    }
+
+    public static void commands(RegisterCommandsEvent e) {
+        e.getDispatcher().register(Commands.literal("ruin").requires(c -> c.hasPermission(2))
+                .then(Commands.literal("here").executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    HitResult hit = p.pick(96.0D, 1.0F, false);
+                    int n = hit instanceof BlockHitResult b && hit.getType() == HitResult.Type.BLOCK ? topple(p.serverLevel(), b.getBlockPos(), 32) : 0;
+                    if (n == 0) c.getSource().sendFailure(Component.translatable("zubrruins.command.nothing"));
+                    else c.getSource().sendSuccess(() -> Component.translatable("zubrruins.command.here", n), false);
+                    return n;
+                }))
+                .then(Commands.literal("quake").executes(c -> startQuake(c.getSource().getPlayerOrException(), 12))
+                        .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 120)).executes(c -> startQuake(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "seconds")))))
+                .then(Commands.literal("on").executes(c -> toggle(c.getSource(), true)))
+                .then(Commands.literal("off").executes(c -> toggle(c.getSource(), false))));
+    }
+
+    private static int startQuake(ServerPlayer p, int seconds) {
+        Site s = site(p.serverLevel());
+        s.quake = seconds * 20;
+        s.center = p.blockPosition();
+        return 1;
+    }
+
+    private static int toggle(net.minecraft.commands.CommandSourceStack c, boolean on) {
+        c.getLevel().getGameRules().getRule(ZubrRuins.RULE).set(on, c.getServer());
+        c.sendSuccess(() -> Component.translatable(on ? "zubrruins.command.on" : "zubrruins.command.off"), true);
+        return 1;
+    }
+}

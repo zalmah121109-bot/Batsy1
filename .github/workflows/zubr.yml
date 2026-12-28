@@ -21,7 +21,7 @@ jobs:
       - name: Build
         run: |
           mkdir -p /tmp/out; failed=0
-          for d in weather sounds tester betsy/mc1.21.1 betsy/mc1.20.1; do
+          for d in weather sounds ruins tester betsy/mc1.21.1 betsy/mc1.20.1; do
             n=$(echo $d | tr / -)
             (cd $d && bash gradlew build --no-daemon) > /tmp/out/build-$n.log 2>&1 || { failed=1; echo "FAILED $d"; grep -A3 "error:" /tmp/out/build-$n.log | head -80; tail -5 /tmp/out/build-$n.log; }
             cp $d/build/libs/*.jar /tmp/out/ 2>/dev/null || true
@@ -59,7 +59,7 @@ jobs:
       - name: Play
         run: |
           mkdir -p /tmp/logs tester/run/{mods,shaderpacks,resourcepacks,config}; cd tester
-          cp /tmp/jars/{ZubrWeather,ZubrSounds,betsy-neoforge-1.21.1}*.jar run/mods/
+          cp /tmp/jars/{ZubrWeather,ZubrSounds,ZubrRuins,betsy-neoforge-1.21.1}*.jar run/mods/
           if [ $MODE = look ]; then
             get() { u=$(curl -sf -G "https://api.modrinth.com/v2/project/$1/version" --data-urlencode 'loaders=["neoforge"]' --data-urlencode 'game_versions=["1.21.1"]' | jq -r "[.[]|select(.version_number|contains(\"$2\"))][0].files[0].url"); echo "$1 $u"; curl -sfL -o run/mods/$1.jar "$u"; }
             get sodium 0.6.13; get iris 1.8.12

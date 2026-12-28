@@ -1,0 +1,1 @@
+{"required":true,"package":"ru.zubr.ruins.mixin","compatibilityLevel":"JAVA_21","mixins":["ServerLevelMixin"],"injectors":{"defaultRequire":1}}
