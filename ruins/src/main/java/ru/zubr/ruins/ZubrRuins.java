@@ -33,17 +33,7 @@ public class ZubrRuins {
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, ID);
 
-    public static final Supplier<ParticleType<ColorParticleOption>> DUST = PARTICLES.register("dust", () -> new ParticleType<ColorParticleOption>(false) {
-        @Override
-        public MapCodec<ColorParticleOption> codec() {
-            return ColorParticleOption.codec(this);
-        }
-
-        @Override
-        public StreamCodec<? super RegistryFriendlyByteBuf, ColorParticleOption> streamCodec() {
-            return ColorParticleOption.streamCodec(this);
-        }
-    });
+    public static final Supplier<ParticleType<ColorParticleOption>> DUST = colored("dust"), MARK = colored("mark");
     public static final Supplier<SoundEvent> CREAK = sound("creak"), CRACK = sound("crack"), COLLAPSE = sound("collapse"), THUD = sound("thud"), QUAKE = sound("quake");
     public static final Supplier<EntityType<DebrisEntity>> DEBRIS = ENTITIES.register("debris",
             () -> EntityType.Builder.<DebrisEntity>of(DebrisEntity::new, MobCategory.MISC).sized(0.96F, 0.96F).clientTrackingRange(8).updateInterval(10).build("debris"));
@@ -72,6 +62,20 @@ public class ZubrRuins {
 
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(ID, path);
+    }
+
+    private static Supplier<ParticleType<ColorParticleOption>> colored(String name) {
+        return PARTICLES.register(name, () -> new ParticleType<ColorParticleOption>(true) {
+            @Override
+            public MapCodec<ColorParticleOption> codec() {
+                return ColorParticleOption.codec(this);
+            }
+
+            @Override
+            public StreamCodec<? super RegistryFriendlyByteBuf, ColorParticleOption> streamCodec() {
+                return ColorParticleOption.streamCodec(this);
+            }
+        });
     }
 
     private static Supplier<SoundEvent> sound(String name) {

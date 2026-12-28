@@ -341,14 +341,14 @@ public final class Ruins {
         Vec3 mid = Vec3.atCenterOf(s.center);
         if (s.quake % 60 == 0) level.playSound(null, s.center, ZubrRuins.QUAKE.get(), SoundSource.AMBIENT, 4.0F, 0.9F + r.nextFloat() * 0.2F);
         if (s.quake % 4 == 0) shake(level, mid, 0.55F);
-        for (int i = 0; i < 14; i++) {
+        for (int i = 0; i < 45; i++) {
             BlockPos p = s.center.offset(r.nextInt(57) - 28, -8, r.nextInt(57) - 28);
             if (!level.isLoaded(p)) continue;
             // Выбивает нижний блок стены или столба
             for (int y = 0; y < 26; y++, p = p.above()) {
                 BlockState st = level.getBlockState(p);
                 if (Matter.of(st) <= 0 || Matter.of(level.getBlockState(p.below())) != Matter.GROUND || Matter.of(level.getBlockState(p.above())) <= 0) continue;
-                if (r.nextInt(3) == 0) for (int k = 0; k <= r.nextInt(3); k++) level.destroyBlock(p.above(k), false);
+                if (r.nextInt(4) == 0) for (int k = 0; k <= r.nextInt(3); k++) level.destroyBlock(p.above(k), false);
                 break;
             }
         }

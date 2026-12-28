@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      matrix: { mode: [video] }
+      matrix: { mode: [video, logic] }
     env:
       MODE: ${{ matrix.mode }}
       ALSOFT_DRIVERS: "null"
