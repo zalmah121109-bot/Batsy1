@@ -112,13 +112,16 @@ final class Film {
         });
         // 4. Землетрясение
         scene(l, "s4", 10, false, orbit(26, 24, 40, 58, 8.5, 6.5, 5, 10), () -> { house(o); tower(o.offset(3, 0, -14), 14, Blocks.BRICKS, Blocks.DARK_OAK_PLANKS); tower(o.offset(-15, 0, 5), 11, Blocks.STONE_BRICKS, Blocks.SPRUCE_PLANKS); }, n -> { if (n == 10) cmd("ruin quake 30"); });
-        // 5. Полный обвал, замедленно
-        scene(l, "s5", 11, false, orbit(18, 21, 35, 62, 2.2, 5.0, 6, 11), () -> house(o), n -> {
-            if (n == 1) cmd("ruin quake 1");
-            if (n == 8) try { Class.forName("ru.zubr.ruins.Ruins").getMethod("topple", net.minecraft.server.level.ServerLevel.class, BlockPos.class, int.class).invoke(null, w, o.offset(6, 0, 0), 32); } catch (Exception x) { throw new RuntimeException(x); }
-            if (n == 26) speed = .4;
-            if (n == 62) speed = 1;
+        // 5. Полный обвал, без замедления
+        scene(l, "s5", 7.5, false, orbit(18, 21, 35, 55, 2.2, 5.0, 6, 7.5), () -> house(o), n -> {
+            if (n == 24) try { Class.forName("ru.zubr.ruins.Ruins").getMethod("topple", net.minecraft.server.level.ServerLevel.class, BlockPos.class, int.class).invoke(null, w, o.offset(6, 0, 0), 32); } catch (Exception x) { throw new RuntimeException(x); }
         });
+        // 6. Кто не спрятался
+        scene(l, "s6", 7, false, orbit(13, 12, 24, 44, 2.6, 2.4, 2.4, 7), () -> { table(o); for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) w.setBlock(o.offset(x, 6, z), st(Blocks.STONE_BRICKS), 2); }, n -> {
+            if (n == 1) for (int[] q : new int[][]{{0, 0}, {2, 1}, {-2, 1}, {1, -2}, {-1, 2}, {-1, -2}, {2, -1}}) cmd("summon husk " + (o.getX() + q[0] + .5) + " " + o.getY() + " " + (o.getZ() + q[1] + .5) + " {NoAI:1b,PersistenceRequired:1b,Rotation:[-55f,0f]}");
+            if (n == 44) for (int x = -3; x <= 3; x += 6) for (int z = -3; z <= 3; z += 6) w.destroyBlock(o.offset(x, 1, z), false);
+        });
+        l.removeIf(x -> x.name().matches("s[124](-.*)?"));
         return l;
     }
 

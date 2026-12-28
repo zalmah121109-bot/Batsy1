@@ -56,6 +56,7 @@ public class ZubrRuins {
         bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playToClient(Shake.TYPE, Shake.CODEC, (p, c) -> c.enqueueWork(() -> RuinsClient.shake(p.power()))));
         NeoForge.EVENT_BUS.addListener(Ruins::levelTick);
         NeoForge.EVENT_BUS.addListener(Ruins::breaking);
+        NeoForge.EVENT_BUS.addListener(Ruins::exploded);
         NeoForge.EVENT_BUS.addListener(Ruins::commands);
         if (FMLEnvironment.dist.isClient()) RuinsClient.init(bus);
     }

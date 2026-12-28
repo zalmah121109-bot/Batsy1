@@ -37,7 +37,7 @@ public final class Ruins {
     private Ruins() {}
 
     /** Больше стольких обломков сразу в воздухе не держим: остальное крошится на месте. */
-    private static final int MOST = 420;
+    private static final int MOST = 700;
 
     private record Piece(BlockState state, long due, Vec3 from, double push, boolean big) {}
 
@@ -50,6 +50,8 @@ public final class Ruins {
         /** Что упало в этом обвале: по нему ищется вторая волна. */
         final Map<BlockPos, BlockState> fallen = new LinkedHashMap<>();
         BlockPos center = BlockPos.ZERO;
+        /** Когда здесь в последний раз взорвалось. */
+        long blast = Long.MIN_VALUE / 2;
     }
 
     private static final Map<ServerLevel, Site> SITES = new WeakHashMap<>();
@@ -102,6 +104,10 @@ public final class Ruins {
         } finally {
             hammering = false;
         }
+    }
+
+    public static void exploded(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate e) {
+        if (e.getLevel() instanceof ServerLevel level) site(level).blast = level.getGameTime();
     }
 
     // ---------------------------------------------------------------- каждый тик
@@ -159,19 +165,20 @@ public final class Ruins {
         if (!fail.isEmpty()) collapse(level, s, fail, new Vec3(x, y, z).scale(1.0D / gone.size()), now);
     }
 
-    /** Сначала трещит, потом волной от пролома сыплется вниз. */
+    /** Срывается почти сразу. После взрыва без всякой паузы, иначе с коротким треском. */
     private static void collapse(ServerLevel level, Site s, List<BlockPos> fail, Vec3 from, long now) {
         RandomSource r = level.random;
         int n = fail.size();
         fail.sort(Comparator.comparingInt(BlockPos::getY));
         boolean big = n >= 8;
-        int wait = big ? 12 + Math.min(14, n / 20) : 2, timber = 0;
+        boolean blast = now - s.blast <= 2;
+        int wait = blast ? 0 : big ? 3 : 1, timber = 0;
         Map<BlockPos, Long> due = new HashMap<>();
         for (BlockPos p : fail) {
             BlockState st = level.getBlockState(p);
             if (Matter.wood(st)) timber++;
             double d = Math.sqrt(p.distToCenterSqr(from));
-            long t = now + wait + (long) (Math.min(d, 24.0D) * 1.1D) + r.nextInt(big ? 4 : 2);
+            long t = now + wait + (long) (Math.min(d, 24.0D) * (blast ? 0.12D : 0.28D)) + r.nextInt(2);
             t = Math.max(t, due.getOrDefault(p.below(), 0L)); // не раньше того, что под ним
             due.put(p, t);
             s.queue.put(p, new Piece(st, t, from, 0.045D, false));
@@ -231,7 +238,7 @@ public final class Ruins {
                     Vec3 away = Vec3.atCenterOf(p).subtract(piece.from).multiply(1, 0, 1);
                     double l = away.length();
                     away = l < 0.1D ? Vec3.ZERO : away.scale(piece.push * (0.6D + r.nextDouble() * 0.8D) / l);
-                    DebrisEntity.drop(level, p, Matter.rubble(st, r.nextFloat()), new Vec3(away.x + r.nextGaussian() * 0.018D, -0.02D, away.z + r.nextGaussian() * 0.018D));
+                    DebrisEntity.drop(level, p, Matter.rubble(st, r.nextFloat()), new Vec3(away.x + r.nextGaussian() * 0.018D, piece.big ? -0.16D : -0.08D, away.z + r.nextGaussian() * 0.018D));
                     s.flying++;
                 }
                 if (r.nextInt(2) == 0) puff(level, s, p, 1, 0.4D, 0.0D);
