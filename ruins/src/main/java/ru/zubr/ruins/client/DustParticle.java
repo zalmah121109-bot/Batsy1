@@ -23,12 +23,12 @@ class DustParticle extends TextureSheetParticle {
         friction = 0.93F;
         gravity = 0.0F;
         lifetime = 50 + random.nextInt(60);
-        full = 0.9F + random.nextFloat() * 1.1F;
-        thick = 0.34F + random.nextFloat() * 0.2F;
+        full = 1.5F + random.nextFloat() * 1.7F;
+        thick = 0.50F + random.nextFloat() * 0.25F;
         turn = (random.nextFloat() - 0.5F) * 0.03F;
         roll = oRoll = random.nextFloat() * Mth.TWO_PI;
-        quadSize = 0.3F;
-        alpha = 0.0F;
+        quadSize = 0.6F;
+        alpha = 0.1F;
         pickSprite(sprites);
     }
 
@@ -39,7 +39,7 @@ class DustParticle extends TextureSheetParticle {
         roll += turn;
         float t = (float) age / lifetime;
         quadSize = full * (1.0F - (1.0F - t) * (1.0F - t) * (1.0F - t) * 0.75F);
-        alpha = thick * Math.min(1.0F, age / 4.0F) * (1.0F - t) * (1.0F - t * 0.3F);
+        alpha = thick * Math.min(1.0F, (age + 1) / 4.0F) * (1.0F - t) * (1.0F - t * 0.3F);
     }
 
     @Override

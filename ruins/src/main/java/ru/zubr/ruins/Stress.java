@@ -82,7 +82,7 @@ final class Stress {
 
     /** Лишняя нагрузка: сколько кладки стоит прямо над блоком, который сам висит сбоку. */
     private int weight(int i, int cost) {
-        if (cost == 0 || cost >= FAR) return 0;
+        if (cost == 0 || cost >= FAR || reach[i] <= 3) return 0;
         long c = cells.getLong(i);
         int h = 0;
         while (h < 28) {
@@ -90,7 +90,7 @@ final class Stress {
             if (index.get(c) < 0 || gone.containsKey(BlockPos.of(c))) break;
             h++;
         }
-        return h / 6;
+        return firm == 1.0F ? Math.max(0, h - 8) / 6 : h / 4; // расшатанная кладка веса не прощает
     }
 
     private boolean ground(BlockPos p, boolean past) {

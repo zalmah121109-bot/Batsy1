@@ -39,7 +39,7 @@ public final class Ruins {
     /** Больше стольких обломков сразу в воздухе не держим: остальное крошится на месте. */
     private static final int MOST = 420;
 
-    private record Piece(BlockState state, long due, Vec3 from) {}
+    private record Piece(BlockState state, long due, Vec3 from, double push, boolean big) {}
 
     private static final class Site {
         final Map<BlockPos, BlockState> gone = new LinkedHashMap<>();
@@ -122,9 +122,10 @@ public final class Ruins {
             Map<BlockPos, BlockState> gone = new LinkedHashMap<>(s.gone);
             s.gone.clear();
             int n = gone.size();
-            check(level, s, gone, now, s.quake > 0 ? 0.4F : n < 3 ? 1.0F : Math.max(0.42F, 1.0F - n * 0.055F));
+            check(level, s, gone, now, s.quake > 0 ? 0.4F : n < 3 ? 1.0F : Math.max(0.36F, 1.0F - n * 0.06F));
         }
         s.careful.clear();
+        if (!s.landed.isEmpty()) settle(level, s, now);
         if (!s.queue.isEmpty()) fall(level, s, now);
         else if (!s.fallen.isEmpty()) {
             // Обвал утих: проверяем, что устояло без упавшего
@@ -173,7 +174,18 @@ public final class Ruins {
             long t = now + wait + (long) (Math.min(d, 24.0D) * 1.1D) + r.nextInt(big ? 4 : 2);
             t = Math.max(t, due.getOrDefault(p.below(), 0L)); // не раньше того, что под ним
             due.put(p, t);
-            s.queue.put(p, new Piece(st, t, from));
+            s.queue.put(p, new Piece(st, t, from, 0.045D, false));
+        }
+        if (n >= 24) {
+            // Большое разваливается наружу от своей середины, и чем выше, тем дальше
+            Vec3 mid = Vec3.ZERO;
+            for (BlockPos p : fail) mid = mid.add(Vec3.atCenterOf(p));
+            mid = mid.scale(1.0D / n);
+            int low = fail.get(0).getY();
+            for (BlockPos p : fail) {
+                Piece q = s.queue.get(p);
+                s.queue.put(p, new Piece(q.state, q.due, mid, 0.05D + Math.min(0.15D, (p.getY() - low) * 0.012D), true));
+            }
         }
         BlockPos at = BlockPos.containing(from);
         if (big) {
@@ -210,19 +222,22 @@ public final class Ruins {
                 count++;
                 mid = mid.add(Vec3.atCenterOf(p));
                 if (st.hasBlockEntity()) level.destroyBlock(p, true); // сундук высыпает вещи
-                else if (Matter.glass(st) || s.flying >= MOST || level.getBlockState(p.below()).liquid() && r.nextBoolean()) level.destroyBlock(p, false);
+                else if (piece.big && r.nextInt(100) < 34) {
+                    level.setBlock(p, level.getFluidState(p).createLegacyBlock(), 3); // стёрлось в пыль
+                    puff(level, s, p, 2, 0.5D, 0.0D);
+                } else if (Matter.glass(st) || s.flying >= MOST || level.getBlockState(p.below()).liquid() && r.nextBoolean()) level.destroyBlock(p, false);
                 else {
                     level.setBlock(p, level.getFluidState(p).createLegacyBlock(), 3);
                     Vec3 away = Vec3.atCenterOf(p).subtract(piece.from).multiply(1, 0, 1);
                     double l = away.length();
-                    away = l < 0.1D ? Vec3.ZERO : away.scale(0.045D / l);
+                    away = l < 0.1D ? Vec3.ZERO : away.scale(piece.push * (0.6D + r.nextDouble() * 0.8D) / l);
                     DebrisEntity.drop(level, p, Matter.rubble(st, r.nextFloat()), new Vec3(away.x + r.nextGaussian() * 0.018D, -0.02D, away.z + r.nextGaussian() * 0.018D));
                     s.flying++;
                 }
-                if (r.nextInt(3) == 0) puff(level, s, p, 1, 0.35D, 0.0D);
+                if (r.nextInt(2) == 0) puff(level, s, p, 1, 0.4D, 0.0D);
                 // То, что успело упасть сверху, летит следом
                 BlockPos up = p.above();
-                if (s.landed.remove(up) != null && !s.queue.containsKey(up)) s.queue.put(up, new Piece(level.getBlockState(up), now + 1, piece.from));
+                if (s.landed.remove(up) != null && !s.queue.containsKey(up)) s.queue.put(up, new Piece(level.getBlockState(up), now + 1, piece.from, piece.push, false));
             }
         } finally {
             busy = false;
@@ -232,6 +247,46 @@ public final class Ruins {
             if (now % 4 == 0) sound(level, s, mid, ZubrRuins.COLLAPSE.get(), Math.min(3.0F, 1.0F + count / 25.0F), 0.8F + r.nextFloat() * 0.3F);
             shake(level, mid, Math.min(1.0F, 0.25F + count / 60.0F));
         }
+    }
+
+    /** Груда оползает: верхний обломок скатывается туда, где рядом обрыв хотя бы в два блока. */
+    private static void settle(ServerLevel level, Site s, long now) {
+        RandomSource r = level.random;
+        List<BlockPos> slide = null;
+        for (Map.Entry<BlockPos, Long> en : s.landed.entrySet()) {
+            if (now - en.getValue() > 160 || (en.getKey().hashCode() + now) % 5 != 0) continue;
+            if (slide == null) slide = new ArrayList<>();
+            slide.add(en.getKey());
+            if (slide.size() >= 60) break;
+        }
+        if (slide == null) return;
+        busy = true;
+        try {
+            for (BlockPos p : slide) {
+                BlockState st = level.getBlockState(p);
+                if (Matter.of(st) <= 0 || st.hasBlockEntity()) {
+                    s.landed.remove(p);
+                    continue;
+                }
+                if (Matter.of(level.getBlockState(p.above())) > 0) continue;
+                Direction d = Direction.Plane.HORIZONTAL.getRandomDirection(r);
+                for (int k = 0; k < 4; k++, d = d.getClockWise()) {
+                    BlockPos q = p.relative(d);
+                    if (!free(level, q) || !free(level, q.below()) || !free(level, q.below(2))) continue;
+                    s.landed.remove(p);
+                    level.setBlock(p, level.getFluidState(p).createLegacyBlock(), 3);
+                    DebrisEntity.drop(level, p, st, new Vec3(d.getStepX() * 0.20D + r.nextGaussian() * 0.02D, 0.10D, d.getStepZ() * 0.20D + r.nextGaussian() * 0.02D));
+                    s.flying++;
+                    break;
+                }
+            }
+        } finally {
+            busy = false;
+        }
+    }
+
+    private static boolean free(ServerLevel level, BlockPos p) {
+        return level.getBlockState(p).canBeReplaced();
     }
 
     static void landed(ServerLevel level, DebrisEntity e, double height) {
@@ -258,7 +313,7 @@ public final class Ruins {
     // ---------------------------------------------------------------- пыль, звук, тряска
 
     private static void puff(ServerLevel level, Site s, BlockPos p, int count, double spread, double dy) {
-        if (s.dust++ > 50) return;
+        if (s.dust++ > 70) return;
         BlockState st = level.getBlockState(p);
         if (st.isAir()) st = level.getBlockState(p.below());
         int c = st.getMapColor(level, p).col;
