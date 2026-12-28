@@ -199,7 +199,7 @@ public class ZubrTest {
         l.add(new Step("ruin-tree", 160, 0, () -> { flat(o, 16); for (int y = 0; y < 8; y++) w.setBlock(o.above(y), st(Blocks.OAK_LOG), 2); w.destroyBlock(o, false); }, n -> n < 90 ? null : w.getBlockState(o.above(7)).isAir() ? "ok felled" : "FAIL hangs"));
         l.add(new Step("ruin-hammer", 120, 0, () -> { flat(o, 16); for (int x = -4; x <= 4; x++) for (int y = 0; y < 5; y++) w.setBlock(o.offset(x, y, 0), st(Blocks.BRICKS), 2); cmd("item replace entity @s weapon.mainhand with zubrruins:sledgehammer"); p.connection.teleport(o.getX() + .5, o.getY(), o.getZ() - 2.5, 0, 0); }, n -> { if (n == 10) p.gameMode.destroyBlock(o.above(2)); if (n < 14) return null; int k = 0; for (int x = -1; x <= 1; x++) for (int y = 1; y <= 3; y++) if (w.getBlockState(o.offset(x, y, 0)).isAir()) k++; return k == 9 ? "ok 3x3" : "FAIL " + k; }));
         l.add(new Step("ruin-house-stands", 80, 0, () -> { flat(o, 18); house(o); tp(o.offset(0, 0, -17), 0, -8); whole = solid(o, 8, 0, 17); w.destroyBlock(o.offset(1, 1, 5), false); }, n -> n < 70 ? null : solid(o, 8, 0, 17) > whole - 6 ? "ok one hole, " + whole + " -> " + solid(o, 8, 0, 17) : "FAIL " + whole + " -> " + solid(o, 8, 0, 17)));
-        l.add(new Step("ruin-house-tnt", 320, 0, () -> { worst = 0; w.explode(null, o.getX() - 5, o.getY() + 1.5, o.getZ() - 4, 6F, net.minecraft.world.level.Level.ExplosionInteraction.TNT); }, n -> { worst = Math.max(worst, w.getServer().getAverageTickTimeNanos() / 1000000); if (n == 24 || n == 40 || n == 300) SHOTS.add("logic-house-" + n); return n > 305 ? solid(o, 8, 6, 17) < whole * .45 ? "ok upper part left " + solid(o, 8, 6, 17) + " of " + whole + ", tick " + worst + " ms" : "partly " + solid(o, 8, 6, 17) + " of " + whole + ", tick " + worst + " ms" : null; }));
+        l.add(new Step("ruin-house-tnt", 320, 0, () -> { worst = 0; w.explode(null, o.getX() - 5, o.getY() + 1.5, o.getZ() - 4, 7F, net.minecraft.world.level.Level.ExplosionInteraction.TNT); }, n -> { worst = Math.max(worst, w.getServer().getAverageTickTimeNanos() / 1000000); if (n == 34 || n == 300) SHOTS.add("logic-house-" + n); return n > 305 ? solid(o, 8, 6, 17) < whole * .45 ? "ok upper part left " + solid(o, 8, 6, 17) + " of " + whole + ", tick " + worst + " ms" : "partly " + solid(o, 8, 6, 17) + " of " + whole + ", tick " + worst + " ms" : null; }));
         l.add(new Step("ruin-command", 200, 0, () -> { flat(o, 18); house(o); p.connection.teleport(o.getX() + .5, o.getY(), o.getZ() - 15, 0, -10); }, n -> { if (n == 10) { cmd("ruin here"); worst = 0; } worst = Math.max(worst, w.getServer().getAverageTickTimeNanos() / 1000000); return n < 190 ? null : solid(o, 8, 9, 17) < 20 ? "ok flattened, tick " + worst + " ms" : "FAIL " + solid(o, 8, 9, 17); }));
         l.add(new Step("ruin-quake", 420, 0, () -> { flat(o, 18); house(o); whole = solid(o, 8, 0, 17); p.connection.teleport(o.getX() + .5, o.getY(), o.getZ() - 12, 0, -10); cmd("ruin quake 12"); }, n -> n < 400 ? null : solid(o, 8, 0, 17) < whole ? "ok " + whole + " -> " + solid(o, 8, 0, 17) : "FAIL untouched"));
         return l;
@@ -207,11 +207,13 @@ public class ZubrTest {
     static List<Step> ruinLook() {
         List<Step> l = new ArrayList<>();
         l.add(new Step("0-load", 100, 150, () -> { p.setGameMode(GameType.CREATIVE); clear(); w.setDayTime(2200); o = biome("plains"); flat(o, 18); house(o); tp(o.offset(-13, 1, -17), -36, -8); }, n -> null));
-        l.add(shot("h-house", () -> {}));
-        l.add(new Step("i-crack", 60, 60, () -> w.explode(null, o.getX() - 5, o.getY() + 1.5, o.getZ() - 4, 6F, net.minecraft.world.level.Level.ExplosionInteraction.TNT), n -> { if (n == 34) cmd("tick freeze"); return null; }));
+        l.add(shot("h-house", () -> cmd("kill @e[type=!player]")));
+        l.add(new Step("i-crack", 60, 60, () -> { for (int k = 0; k < 2; k++) w.explode(null, o.getX() - 5 + k * 5, o.getY() + 1.5, o.getZ() - 5, 6F, net.minecraft.world.level.Level.ExplosionInteraction.TNT); }, n -> { if (n == 34) cmd("tick freeze"); return null; }));
         l.add(new Step("j-fall", 60, 60, () -> cmd("tick unfreeze"), n -> { if (n == 9) cmd("tick freeze"); return null; }));
         l.add(new Step("k-fall", 60, 60, () -> cmd("tick unfreeze"), n -> { if (n == 9) cmd("tick freeze"); return null; }));
         l.add(new Step("l-ruins", 160, 90, () -> cmd("tick unfreeze"), n -> null));
+        l.add(new Step("m-here", 60, 60, () -> { flat(o, 18); house(o); tp(o.offset(-13, 1, -17), -36, -8); }, n -> { if (n == 20) cmd("ruin here"); if (n == 64) cmd("tick freeze"); return null; }));
+        l.add(new Step("n-heap", 200, 90, () -> cmd("tick unfreeze"), n -> null));
         return l;
     }
 

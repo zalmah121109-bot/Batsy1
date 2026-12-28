@@ -46,7 +46,9 @@ public final class Ruins {
         final Set<BlockPos> careful = new HashSet<>();
         final Map<BlockPos, Piece> queue = new HashMap<>();
         final Map<BlockPos, Long> landed = new HashMap<>();
-        int flying, dust, sounds, chain, quake;
+        int flying, dust, sounds, chain, quake, wave;
+        /** Что упало в этом обвале: по нему ищется вторая волна. */
+        final Map<BlockPos, BlockState> fallen = new LinkedHashMap<>();
         BlockPos center = BlockPos.ZERO;
     }
 
@@ -119,13 +121,24 @@ public final class Ruins {
         if (!s.gone.isEmpty()) {
             Map<BlockPos, BlockState> gone = new LinkedHashMap<>(s.gone);
             s.gone.clear();
-            check(level, s, gone, now);
+            int n = gone.size();
+            check(level, s, gone, now, s.quake > 0 ? 0.4F : n < 3 ? 1.0F : Math.max(0.42F, 1.0F - n * 0.055F));
         }
         s.careful.clear();
         if (!s.queue.isEmpty()) fall(level, s, now);
+        else if (!s.fallen.isEmpty()) {
+            // Обвал утих: проверяем, что устояло без упавшего
+            Map<BlockPos, BlockState> fallen = new LinkedHashMap<>(s.fallen);
+            s.fallen.clear();
+            if (fallen.size() >= 10 && s.wave < 3) {
+                s.wave++;
+                check(level, s, fallen, now, 0.55F);
+            }
+            if (s.queue.isEmpty()) s.wave = 0;
+        }
     }
 
-    private static void check(ServerLevel level, Site s, Map<BlockPos, BlockState> gone, long now) {
+    private static void check(ServerLevel level, Site s, Map<BlockPos, BlockState> gone, long now, float firm) {
         // Блок могли сразу поставить обратно
         gone.keySet().removeIf(p -> Matter.of(level.getBlockState(p)) != Matter.NOTHING);
         if (gone.isEmpty()) return;
@@ -139,7 +152,7 @@ public final class Ruins {
             for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) seeds.add(q.immutable());
         }
         Stress stress = new Stress(level, gone, seeds);
-        stress.solve();
+        stress.solve(firm);
         List<BlockPos> fail = stress.failing();
         fail.removeIf(s.queue::containsKey);
         if (!fail.isEmpty()) collapse(level, s, fail, new Vec3(x, y, z).scale(1.0D / gone.size()), now);
@@ -191,7 +204,9 @@ public final class Ruins {
                 Piece piece = en.getValue();
                 if (!level.isLoaded(p)) continue;
                 BlockState st = level.getBlockState(p);
-                if (st.getBlock() != piece.state.getBlock()) continue;
+                boolean stray = s.landed.remove(p) != null; // сюда успел лечь чужой обломок
+                if (Matter.of(st) <= 0 || !stray && st.getBlock() != piece.state.getBlock()) continue;
+                if (s.fallen.size() < 2500) s.fallen.put(p, st);
                 count++;
                 mid = mid.add(Vec3.atCenterOf(p));
                 if (st.hasBlockEntity()) level.destroyBlock(p, true); // сундук высыпает вещи
@@ -233,7 +248,7 @@ public final class Ruins {
         BlockState under = level.getBlockState(b);
         int kind = Matter.of(under);
         if (kind <= 0 || height < 3.5D || s.landed.containsKey(b) || s.chain >= 60) return;
-        double chance = Matter.glass(under) ? 1.0D : (Matter.wood(under) ? 0.16D : 0.06D) * Math.min(2.5D, height / 5.0D) * (Matter.wood(e.getBlockState()) ? 0.5D : 1.0D);
+        double chance = Matter.glass(under) ? 1.0D : (Matter.wood(under) ? 0.26D : 0.10D) * Math.min(2.5D, height / 5.0D) * (Matter.wood(e.getBlockState()) ? 0.5D : 1.0D);
         if (r.nextDouble() < chance) {
             s.chain++;
             level.destroyBlock(b, false);
@@ -271,14 +286,14 @@ public final class Ruins {
         Vec3 mid = Vec3.atCenterOf(s.center);
         if (s.quake % 60 == 0) level.playSound(null, s.center, ZubrRuins.QUAKE.get(), SoundSource.AMBIENT, 4.0F, 0.9F + r.nextFloat() * 0.2F);
         if (s.quake % 4 == 0) shake(level, mid, 0.55F);
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 14; i++) {
             BlockPos p = s.center.offset(r.nextInt(57) - 28, -8, r.nextInt(57) - 28);
             if (!level.isLoaded(p)) continue;
             // Выбивает нижний блок стены или столба
             for (int y = 0; y < 26; y++, p = p.above()) {
                 BlockState st = level.getBlockState(p);
                 if (Matter.of(st) <= 0 || Matter.of(level.getBlockState(p.below())) != Matter.GROUND || Matter.of(level.getBlockState(p.above())) <= 0) continue;
-                if (r.nextInt(3) == 0) level.destroyBlock(p, false);
+                if (r.nextInt(3) == 0) for (int k = 0; k <= r.nextInt(3); k++) level.destroyBlock(p.above(k), false);
                 break;
             }
         }

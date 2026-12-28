@@ -63,8 +63,34 @@ final class Stress {
     }
 
     void solve() {
+        solve(1.0F);
+    }
+
+    /** firm меньше единицы: удар расшатал кладку, и держит она хуже. */
+    void solve(float firm) {
+        this.firm = 1.0F;
         before = run(true);
-        after = gone.isEmpty() ? before : run(false);
+        this.firm = firm;
+        after = gone.isEmpty() && firm == 1.0F ? before : run(false);
+    }
+
+    private float firm = 1.0F;
+
+    private int limit(int i) {
+        return firm == 1.0F ? reach[i] : Math.max(1, Math.round(reach[i] * firm));
+    }
+
+    /** Лишняя нагрузка: сколько кладки стоит прямо над блоком, который сам висит сбоку. */
+    private int weight(int i, int cost) {
+        if (cost == 0 || cost >= FAR) return 0;
+        long c = cells.getLong(i);
+        int h = 0;
+        while (h < 28) {
+            c = BlockPos.offset(c, 0, 1, 0);
+            if (index.get(c) < 0 || gone.containsKey(BlockPos.of(c))) break;
+            h++;
+        }
+        return h / 6;
     }
 
     private boolean ground(BlockPos p, boolean past) {
@@ -92,7 +118,7 @@ final class Stress {
             IntArrayFIFOQueue q = rings.get(ring);
             while (!q.isEmpty()) {
                 int i = q.dequeueInt();
-                if (cost[i] != ring || ring > reach[i]) continue; // сам падает, значит, и других не держит
+                if (cost[i] != ring || ring > limit(i)) continue; // сам падает, значит, и других не держит
                 BlockPos p = BlockPos.of(cells.getLong(i));
                 for (int k = 0; k < LINKS.length; k++) {
                     int j = index.get(BlockPos.asLong(p.getX() + LINKS[k][0], p.getY() + LINKS[k][1], p.getZ() + LINKS[k][2]));
@@ -111,7 +137,7 @@ final class Stress {
     List<BlockPos> failing() {
         List<BlockPos> out = new ArrayList<>();
         for (int i = 0; i < cells.size(); i++) {
-            if (before[i] > reach[i] || after[i] <= reach[i]) continue;
+            if (before[i] > reach[i] || after[i] <= before[i] || after[i] + weight(i, after[i]) <= limit(i)) continue;
             BlockPos p = BlockPos.of(cells.getLong(i));
             if (!gone.containsKey(p)) out.add(p);
         }
