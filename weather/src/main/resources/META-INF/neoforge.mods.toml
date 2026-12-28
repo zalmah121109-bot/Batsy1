@@ -4,7 +4,7 @@ license="MIT"
 
 [[mods]]
 modId="zubrweather"
-version="1.0.0"
+version="1.1.0"
 displayName="Zubr Weather"
 description='''Ураганы, песчаные бури, метели и смерчи.'''
 

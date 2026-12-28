@@ -17,6 +17,7 @@ public final class RuinsClient {
 
     public static void init(IEventBus bus) {
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(ZubrRuins.DEBRIS.get(), DebrisRenderer::new));
+        bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(ZubrRuins.TOPPLE.get(), ToppleRenderer::new));
         bus.addListener((RegisterParticleProvidersEvent e) -> e.registerSpriteSet(ZubrRuins.DUST.get(), DustParticle.Provider::new));
         bus.addListener((RegisterParticleProvidersEvent e) -> e.registerSpriteSet(ZubrRuins.MARK.get(), MarkParticle.Provider::new));
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {

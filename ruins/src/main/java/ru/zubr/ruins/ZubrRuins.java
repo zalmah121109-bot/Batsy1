@@ -37,6 +37,8 @@ public class ZubrRuins {
     public static final Supplier<SoundEvent> CREAK = sound("creak"), CRACK = sound("crack"), COLLAPSE = sound("collapse"), THUD = sound("thud"), QUAKE = sound("quake");
     public static final Supplier<EntityType<DebrisEntity>> DEBRIS = ENTITIES.register("debris",
             () -> EntityType.Builder.<DebrisEntity>of(DebrisEntity::new, MobCategory.MISC).sized(0.96F, 0.96F).clientTrackingRange(8).updateInterval(10).build("debris"));
+    public static final Supplier<EntityType<ToppleEntity>> TOPPLE = ENTITIES.register("topple",
+            () -> EntityType.Builder.<ToppleEntity>of(ToppleEntity::new, MobCategory.MISC).sized(1.0F, 1.0F).clientTrackingRange(10).updateInterval(200).noSave().fireImmune().build("topple"));
     public static final Supplier<Item> HAMMER = ITEMS.register("sledgehammer", HammerItem::new), GAUGE = ITEMS.register("spirit_level", GaugeItem::new);
 
     public static GameRules.Key<GameRules.BooleanValue> RULE;

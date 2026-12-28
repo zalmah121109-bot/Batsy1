@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 final class Stress {
     static final int LIMIT = 9000, FAR = 1000;
     /** Соседи по граням, затем по рёбрам со сдвигом по высоте: так держатся ступенчатые крыши. */
-    private static final int[][] LINKS = {{0, 1, 0}, {0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1},
+    static final int[][] LINKS = {{0, 1, 0}, {0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1},
             {1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1}, {1, -1, 0}, {-1, -1, 0}, {0, -1, 1}, {0, -1, -1}};
 
     final LongArrayList cells = new LongArrayList();
@@ -76,7 +76,7 @@ final class Stress {
 
     private float firm = 1.0F;
 
-    private int limit(int i) {
+    int limit(int i) {
         return firm == 1.0F ? reach[i] : Math.max(1, Math.round(reach[i] * firm));
     }
 
@@ -93,7 +93,11 @@ final class Stress {
         return firm == 1.0F ? Math.max(0, h - 8) / 6 : h / 4; // расшатанная кладка веса не прощает
     }
 
-    private boolean ground(BlockPos p, boolean past) {
+    boolean edge(int i) {
+        return edge[i];
+    }
+
+    boolean ground(BlockPos p, boolean past) {
         BlockState was = gone.get(p);
         if (was != null) return past && Matter.of(was) == Matter.GROUND;
         return Matter.of(level.getBlockState(p)) == Matter.GROUND;

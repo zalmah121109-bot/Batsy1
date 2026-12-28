@@ -17,5 +17,6 @@
  "subtitles.zubrruins.crack": "Трещит кладка",
  "subtitles.zubrruins.collapse": "Рушится постройка",
  "subtitles.zubrruins.thud": "Падает обломок",
- "subtitles.zubrruins.quake": "Дрожит земля"
+ "subtitles.zubrruins.quake": "Дрожит земля",
+ "entity.zubrruins.topple": "Падающая постройка"
 }

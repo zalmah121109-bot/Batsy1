@@ -4,7 +4,7 @@ license="MIT"
 
 [[mods]]
 modId="zubrruins"
-version="1.0.0"
+version="1.1.0"
 displayName="Zubr Ruins"
 description='''Постройки держатся на опорах и рушатся, если их подрубить.'''
 

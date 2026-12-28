@@ -93,6 +93,14 @@ public final class StormServer {
                 level.addFreshEntity(bolt);
             }
         }
+        // Шквал срывает крыши, если стоит мод на разрушения
+        float squall = Storm.squall(level);
+        if (squall > 0.3F && level.getGameTime() % 3 == 0 && RuinsLink.here() && level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            for (int i = 0; i < 9; i++) {
+                BlockPos at = p.blockPosition().offset(r.nextInt(57) - 28, 0, r.nextInt(57) - 28);
+                if (level.isLoaded(at)) RuinsLink.gale(level, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, at).below(), Storm.wind(level), 0.25F + 0.5F * squall * power);
+            }
+        }
         // Порывы срывают листья
         if (r.nextInt(50) == 0 && level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
             BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, p.blockPosition().offset(r.nextInt(49) - 24, 0, r.nextInt(49) - 24)).below();

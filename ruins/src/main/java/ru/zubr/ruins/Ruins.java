@@ -52,6 +52,8 @@ public final class Ruins {
         BlockPos center = BlockPos.ZERO;
         /** Когда здесь в последний раз взорвалось. */
         long blast = Long.MIN_VALUE / 2;
+        /** Следующая проверка идёт после падения набок: пень оно не расшатывает. */
+        boolean calm;
     }
 
     private static final Map<ServerLevel, Site> SITES = new WeakHashMap<>();
@@ -127,8 +129,10 @@ public final class Ruins {
         if (!s.gone.isEmpty()) {
             Map<BlockPos, BlockState> gone = new LinkedHashMap<>(s.gone);
             s.gone.clear();
+            boolean calm = s.calm;
+            s.calm = false;
             int n = gone.size();
-            check(level, s, gone, now, s.quake > 0 ? 0.4F : n < 3 ? 1.0F : Math.max(0.36F, 1.0F - n * 0.06F));
+            check(level, s, gone, now, calm ? 1.0F : s.quake > 0 ? 0.4F : n < 3 ? 1.0F : Math.max(0.36F, 1.0F - n * 0.06F));
         }
         s.careful.clear();
         if (!s.landed.isEmpty()) settle(level, s, now);
@@ -162,7 +166,115 @@ public final class Ruins {
         stress.solve(firm);
         List<BlockPos> fail = stress.failing();
         fail.removeIf(s.queue::containsKey);
-        if (!fail.isEmpty()) collapse(level, s, fail, new Vec3(x, y, z).scale(1.0D / gone.size()), now);
+        Vec3 from = new Vec3(x, y, z).scale(1.0D / gone.size());
+        Map<BlockPos, BlockState> fell = Topple.find(level, stress, gone, from, firm, now - s.blast <= 2);
+        if (!fell.isEmpty()) {
+            fail.removeAll(fell.keySet());
+            fell.keySet().forEach(s.queue::remove);
+            s.gone.putAll(fell); // что держалось за упавшее, проверим следующим тиком
+            s.calm = true;
+            level.playSound(null, BlockPos.containing(from), ZubrRuins.CREAK.get(), SoundSource.BLOCKS, 3.0F, fell.size() > 60 ? 0.7F : 1.05F);
+            shake(level, from, 0.2F);
+        }
+        cracks(level, s, stress, gone, fell, new HashSet<>(fail), firm);
+        if (!fail.isEmpty()) collapse(level, s, fail, from, now);
+    }
+
+    // ---------------------------------------------------------------- трещины
+
+    /** Трещины ползут туда, где кладка держится из последних сил, и по краю пролома. */
+    private static void cracks(ServerLevel level, Site s, Stress stress, Map<BlockPos, BlockState> gone, Map<BlockPos, BlockState> fell, Set<BlockPos> fail, float firm) {
+        RandomSource r = level.random;
+        int shown = 0, tense = 0;
+        for (int i = 0; i < stress.cells.size() && shown < 260; i++) {
+            int cost = stress.after[i], limit = stress.limit(i);
+            BlockPos p = BlockPos.of(stress.cells.getLong(i));
+            if (gone.containsKey(p) || fell.containsKey(p)) continue;
+            if (fail.contains(p)) {
+                if (r.nextInt(2) == 0) shown += crack(level, p, 6 + r.nextInt(4));
+                continue;
+            }
+            float strain = cost >= Stress.FAR || cost <= stress.before[i] ? 0.0F : (float) cost / limit;
+            if (strain >= 0.6F) {
+                shown += crack(level, p, Mth.clamp((int) (2 + (strain - 0.6F) * 14.0F), 2, 8));
+                if (tense++ % 6 == 0) puff(level, s, p, 1, 0.2D, -0.5D);
+            } else if (firm < 1.0F && r.nextInt(3) > 0 && gone.keySet().stream().limit(40).anyMatch(g -> g.distSqr(p) <= 6.0D)) shown += crack(level, p, 2 + r.nextInt(5));
+        }
+        if (tense >= 3 && fail.size() < 8 && fell.isEmpty()) sound(level, s, Vec3.atCenterOf(gone.keySet().iterator().next()), ZubrRuins.CREAK.get(), 0.9F, 1.15F + r.nextFloat() * 0.2F);
+    }
+
+    private static int crack(ServerLevel level, BlockPos p, int stage) {
+        // Номер зависит от места, чтобы новые трещины сменяли старые. Пропадают сами секунд через двадцать
+        level.destroyBlockProgress(-1_000_000 - (int) (p.asLong() * 31L % 900_000L + 900_000L), p, stage);
+        return 1;
+    }
+
+    /** Меняет блоки без нового расчёта опор. */
+    static void quietly(Runnable job) {
+        boolean was = busy;
+        busy = true;
+        try {
+            job.run();
+        } finally {
+            busy = was;
+        }
+    }
+
+    /** Кусок упавшей громады: треть в пыль, остальное летит обломками. */
+    static void scatter(ServerLevel level, BlockState st, Vec3 at, Vec3 v) {
+        Site s = site(level);
+        RandomSource r = level.random;
+        BlockPos p = BlockPos.containing(at);
+        if (st.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock) {
+            if (r.nextInt(3) == 0) level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, st), at.x, at.y, at.z, 6, 0.4D, 0.3D, 0.4D, 0.05D);
+            if (r.nextInt(14) == 0) net.minecraft.world.level.block.Block.dropResources(st, level, p);
+            return;
+        }
+        for (int k = 0; k < 3 && level.getBlockState(p).blocksMotion(); k++) p = p.above();
+        if (r.nextInt(2) == 0) puff(level, s, p, 2, 0.6D, 0.0D);
+        boolean log = st.is(net.minecraft.tags.BlockTags.LOGS);
+        if (Matter.glass(st) || s.flying >= MOST || !log && r.nextInt(100) < 30 || level.getBlockState(p).blocksMotion()) return;
+        s.flying++;
+        Vec3 spot = p.equals(BlockPos.containing(at)) ? at.add(0.0D, -0.48D, 0.0D) : Vec3.atBottomCenterOf(p);
+        DebrisEntity.drop(level, spot, Matter.rubble(st, r.nextFloat()), new Vec3(Mth.clamp(v.x, -0.6D, 0.6D) * 0.6D + r.nextGaussian() * 0.03D, Mth.clamp(v.y, -0.8D, 0.2D), Mth.clamp(v.z, -0.6D, 0.6D) * 0.6D + r.nextGaussian() * 0.03D));
+    }
+
+    // ---------------------------------------------------------------- для бури
+
+    /** Вырывает один блок и бросает с этой скоростью. force от 0 до 1: чего хватит, чтобы сорвать. */
+    public static boolean rip(ServerLevel level, BlockPos p, Vec3 v, float force) {
+        if (!level.isLoaded(p) || !level.getGameRules().getBoolean(ZubrRuins.RULE)) return false;
+        BlockState st = level.getBlockState(p);
+        int m = Matter.of(st);
+        if (m <= 0) return false;
+        Site s = site(level);
+        float need = Matter.glass(st) || m <= 3 ? 0.2F : st.is(net.minecraft.tags.BlockTags.LOGS) ? 0.68F : Matter.wood(st) ? 0.45F : m >= 12 ? 1.5F : 0.85F;
+        if (force * (0.8F + level.random.nextFloat() * 0.4F) < need || s.flying > 320 || s.queue.containsKey(p)) return false;
+        if (st.hasBlockEntity() || Matter.glass(st)) return level.destroyBlock(p, st.hasBlockEntity());
+        level.setBlock(p, level.getFluidState(p).createLegacyBlock(), 3);
+        DebrisEntity.drop(level, p, st, v);
+        s.flying++;
+        if (level.random.nextInt(3) == 0) {
+            puff(level, s, p, 1, 0.3D, 0.0D);
+            sound(level, s, Vec3.atCenterOf(p), ZubrRuins.CRACK.get(), 0.8F, 0.9F + level.random.nextFloat() * 0.4F);
+        }
+        return true;
+    }
+
+    /** Порыв ветра поддевает край крыши и срывает лист в несколько блоков. */
+    public static int gale(ServerLevel level, BlockPos p, Vec3 wind, float force) {
+        BlockPos up = BlockPos.containing(Vec3.atCenterOf(p).subtract(wind));
+        if (Matter.of(level.getBlockState(p)) <= 0 || Matter.of(level.getBlockState(up)) > 0 || Matter.of(level.getBlockState(p.below())) == Matter.GROUND) return 0;
+        RandomSource r = level.random;
+        List<BlockPos> sheet = new ArrayList<>(List.of(p));
+        int size = 2 + r.nextInt(7), torn = 0;
+        for (int i = 0; i < sheet.size() && sheet.size() < size; i++) for (BlockPos q : BlockPos.betweenClosed(sheet.get(i).offset(-1, -1, -1), sheet.get(i).offset(1, 1, 1))) {
+            if (sheet.size() >= size || sheet.contains(q) || Matter.of(level.getBlockState(q)) <= 0 || Matter.of(level.getBlockState(q.above())) != Matter.NOTHING) continue;
+            sheet.add(q.immutable());
+        }
+        double fast = 0.45D + r.nextDouble() * 0.35D, lift = 0.28D + r.nextDouble() * 0.22D;
+        for (BlockPos q : sheet) if (rip(level, q, new Vec3(wind.x * fast + r.nextGaussian() * 0.04D, lift + r.nextGaussian() * 0.03D, wind.z * fast + r.nextGaussian() * 0.04D), force)) torn++;
+        return torn;
     }
 
     /** Срывается почти сразу. После взрыва без всякой паузы, иначе с коротким треском. */
@@ -333,7 +445,7 @@ public final class Ruins {
         if (s.sounds++ < 3) level.playSound(null, at.x, at.y, at.z, what, SoundSource.BLOCKS, volume, pitch);
     }
 
-    private static void shake(ServerLevel level, Vec3 at, float power) {
+    static void shake(ServerLevel level, Vec3 at, float power) {
         for (ServerPlayer p : level.players()) {
             float near = (float) (1.0D - Math.sqrt(p.distanceToSqr(at)) / 44.0D) * power;
             if (near > 0.03F) PacketDistributor.sendToPlayer(p, new Shake(near));

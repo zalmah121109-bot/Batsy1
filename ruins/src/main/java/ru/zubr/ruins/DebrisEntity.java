@@ -25,6 +25,10 @@ public class DebrisEntity extends FallingBlockEntity {
     }
 
     static void drop(ServerLevel level, BlockPos pos, BlockState state, Vec3 push) {
+        drop(level, new Vec3(pos.getX() + 0.5D, pos.getY() + 0.01D, pos.getZ() + 0.5D), state, push);
+    }
+
+    static void drop(ServerLevel level, Vec3 at, BlockState state, Vec3 push) {
         DebrisEntity e = new DebrisEntity(ZubrRuins.DEBRIS.get(), level);
         CompoundTag tag = new CompoundTag();
         tag.put("BlockState", NbtUtils.writeBlockState(state));
@@ -32,12 +36,12 @@ public class DebrisEntity extends FallingBlockEntity {
         tag.putBoolean("DropItem", level.random.nextInt(3) == 0);
         tag.putBoolean("HurtEntities", false); // бьёт сам, см. crush
         e.readAdditionalSaveData(tag);
-        e.setPos(pos.getX() + 0.5D, pos.getY() + 0.01D, pos.getZ() + 0.5D);
+        e.setPos(at);
         e.xo = e.getX();
         e.yo = e.getY();
         e.zo = e.getZ();
         e.top = e.getY();
-        e.setStartPos(pos);
+        e.setStartPos(BlockPos.containing(at));
         e.setDeltaMovement(push);
         level.addFreshEntity(e);
     }
@@ -46,6 +50,7 @@ public class DebrisEntity extends FallingBlockEntity {
     public void tick() {
         // Скорость до падения: при касании земли игра её обнуляет
         double speed = -getDeltaMovement().y;
+        top = Math.max(top, getY());
         super.tick();
         if (level() instanceof ServerLevel level && speed > 0.2D) crush(level, speed);
     }
