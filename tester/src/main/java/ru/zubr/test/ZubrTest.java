@@ -33,6 +33,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public class ZubrTest {
     record Step(String name, int ticks, int frames, Runnable start, IntFunction<String> tick) {}
     static final boolean LOOK = "look".equals(System.getProperty("zubr.mode"));
+    static final boolean VIDEO = "video".equals(System.getProperty("zubr.mode"));
     static final Deque<String> SHOTS = new ConcurrentLinkedDeque<>();
     static volatile int frames; static int from; static long f0; static int fn;
     static boolean created; static volatile boolean done; static int endWait, warm, idx = -1, t; static List<Step> steps;
@@ -41,6 +42,7 @@ public class ZubrTest {
     public ZubrTest() {
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> client());
         NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Post e) -> { frames++; fn++; long n = System.nanoTime(); if (n - f0 > 20_000_000_000L) { log(String.format("fps %.2f", fn / ((n - f0) / 1e9))); f0 = n; fn = 0; } });
+        if (VIDEO) Film.init();
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { try { server(e); } catch (Throwable x) { log("FAIL " + (idx >= 0 && idx < steps.size() ? steps.get(idx).name : "?") + " " + x); x.printStackTrace(System.out); next(); } });
     }
     static void log(String s) { System.out.println("SELFTEST " + s); }
@@ -68,7 +70,7 @@ public class ZubrTest {
         if (done) return;
         if (p == null || p.isRemoved()) { var l = e.getServer().getPlayerList().getPlayers(); if (l.isEmpty()) return; p = l.get(0); w = p.serverLevel(); }
         if (++warm < 60) return;
-        if (steps == null) { steps = LOOK ? ruinLook() : ruins(); cmd("gamerule doMobSpawning false"); cmd("gamerule doDaylightCycle false"); cmd("gamerule doWeatherCycle false"); cmd("gamerule sendCommandFeedback false"); cmd("gamerule doImmediateRespawn true"); log("world ready"); next(); }
+        if (steps == null) { steps = VIDEO ? Film.scenes() : LOOK ? ruinLook() : ruins(); cmd("gamerule doMobSpawning false"); cmd("gamerule doDaylightCycle false"); cmd("gamerule doWeatherCycle false"); cmd("gamerule sendCommandFeedback false"); cmd("gamerule doImmediateRespawn true"); log("world ready"); next(); }
         if (idx >= steps.size()) { log("ALL DONE"); done = true; return; }
         Step s = steps.get(idx); w = p.serverLevel();
         if (t == 0) { p.setHealth(20); p.getFoodData().setFoodLevel(20); s.start.run(); from = frames; }
