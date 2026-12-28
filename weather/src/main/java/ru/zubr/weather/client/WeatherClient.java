@@ -87,8 +87,8 @@ public final class WeatherClient {
             float squall = Storm.squall(level) * all;
             double lift = 0.0D;
             if (squall > 0.25F) {
-                push += (rain >= all ? 0.060D : 0.030D) * squall;
-                if (rain >= all && !p.isShiftKeyDown()) lift = p.onGround() ? 0.30D * squall : 0.052D * squall;
+                push += (rain >= all ? 0.075D : 0.030D) * squall;
+                if (rain >= all && !p.isShiftKeyDown()) lift = p.onGround() ? 0.42D * squall : 0.088D * squall;
             }
             // Пригнувшись, можно удержаться; тяжёлая броня тоже помогает
             if (p.isShiftKeyDown()) push *= 0.22D;

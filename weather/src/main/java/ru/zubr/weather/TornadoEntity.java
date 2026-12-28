@@ -81,8 +81,8 @@ public class TornadoEntity extends Entity {
     private void pull(Entity e) {
         double dx = getX() - e.getX(), dz = getZ() - e.getZ(), d = Math.max(0.6D, Math.hypot(dx, dz));
         if (d > RADIUS) return;
-        double k = 1.0D - d / RADIUS, in = 0.085D * k, spin = 0.13D * k;
-        double up = e.getY() - getY() < LIFT ? 0.155D * k * k : 0.0D;
+        double k = 1.0D - d / RADIUS, in = 0.05D + 0.09D * k, spin = 0.11D * k;
+        double up = e.getY() - getY() < LIFT ? 0.17D * k : 0.0D;
         Vec3 v = e.getDeltaMovement().add(dx / d * in - dz / d * spin, up, dz / d * in + dx / d * spin);
         double h = Math.hypot(v.x, v.z), most = 0.85D;
         if (h > most) v = new Vec3(v.x / h * most, v.y, v.z / h * most);
