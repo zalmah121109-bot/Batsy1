@@ -28,6 +28,7 @@ final class Film {
     /** Камера от времени сцены в секундах: x y z глаза и точка взгляда, всё от центра площадки. */
     static volatile DoubleFunction<double[]> cam;
     static volatile String rec; static volatile int frame, total; static volatile boolean hud, ready;
+    static int extra; static volatile int[] heavy = {0, 0};
     static Process ff; static OutputStream pipe;
 
     static void init() {
@@ -56,7 +57,10 @@ final class Film {
 
     static void shoot() throws Exception {
         if (clock == 0) return;
-        clock += (long) (1e9 / FPS * speed);
+        // Во время обвала после каждого тика даём кадры впустую, часы стоят: иначе перерисовка чанков не поспевает
+        if (extra > 0) { extra--; return; }
+        long was = clock / 50_000_000L; clock += (long) (1e9 / FPS * speed);
+        if (rec != null && ready && clock / 50_000_000L != was && frame >= heavy[0] && frame <= heavy[1]) extra = 4;
         if (rec == null || !ready) return;
         Minecraft mc = Minecraft.getInstance();
         var t = mc.getMainRenderTarget(); int W = t.width / 2 * 2, H = t.height / 2 * 2;
@@ -80,7 +84,7 @@ final class Film {
     static void scene(List<Step> l, String name, double sec, boolean withHud, DoubleFunction<double[]> path, Runnable build, IntConsumer act) {
         l.add(new Step(name + "-build", 30, 12, () -> { cmd("ruin off"); cmd("kill @e[type=!player]"); p.setGameMode(GameType.CREATIVE); p.getAbilities().flying = true; p.onUpdateAbilities(); p.getInventory().clearContent(); cam = path; hud = withHud; speed = 1; flat(o, 27); build.run(); }, n -> null));
         l.add(new Step(name + "-wait", 20, 50, () -> { cmd("kill @e[type=!player]"); cmd("ruin on"); }, n -> null));
-        l.add(new Step(name, 100000, 0, () -> { frame = 0; total = (int) (sec * FPS); rec = name; ready = true; }, n -> { double[] c = path.apply(Math.min(sec, frame / (double) FPS)); p.setPos(o.getX() + .5 + c[0] * .8, o.getY() + Math.max(1, c[1] - 1.6), o.getZ() + .5 + c[2] * .8); act.accept(n); return rec == null ? "ok" : null; }));
+        l.add(new Step(name, 100000, 0, () -> { heavy = name.equals("s3") ? new int[]{50, 112} : new int[]{28, 90}; frame = 0; total = (int) (sec * FPS); rec = name; ready = true; }, n -> { double[] c = path.apply(Math.min(sec, frame / (double) FPS)); p.setPos(o.getX() + .5 + c[0] * .8, o.getY() + Math.max(1, c[1] - 1.6), o.getZ() + .5 + c[2] * .8); act.accept(n); return rec == null ? "ok" : null; }));
     }
 
     static void swing() { Minecraft mc = Minecraft.getInstance(); mc.execute(() -> mc.player.swing(InteractionHand.MAIN_HAND)); }
@@ -107,21 +111,21 @@ final class Film {
             for (int k = 0; k < 3; k++) { if (n == 17 + k * 20) swing(); if (n == 20 + k * 20) p.gameMode.destroyBlock(o.offset(6, 1, 4 - k * 3)); }
         });
         // 3. Взрыв
-        scene(l, "s3", 9, false, orbit(23, 21, 52, 30, 6.5, 4.5, 6.5, 9), () -> house(o), n -> {
-            if (n == 2) for (double[] q : new double[][]{{7.2, -3}, {7.2, 3}, {3, 6.2}, {-3, 6.2}, {0, 0}, {5, 4}}) tnt(q[0], q[1], 42);
+        scene(l, "s3", 6.5, false, orbit(23, 21, 52, 35, 6.5, 4.8, 6.5, 6.5), () -> house(o), n -> {
+            if (n == 2) for (double[] q : new double[][]{{7.2, -3}, {7.2, 3}, {3, 6.2}, {-3, 6.2}, {0, 0}, {5, 4}}) tnt(q[0], q[1], 34);
         });
         // 4. Землетрясение
         scene(l, "s4", 10, false, orbit(26, 24, 40, 58, 8.5, 6.5, 5, 10), () -> { house(o); tower(o.offset(3, 0, -14), 14, Blocks.BRICKS, Blocks.DARK_OAK_PLANKS); tower(o.offset(-15, 0, 5), 11, Blocks.STONE_BRICKS, Blocks.SPRUCE_PLANKS); }, n -> { if (n == 10) cmd("ruin quake 30"); });
         // 5. Полный обвал, без замедления
-        scene(l, "s5", 7.5, false, orbit(18, 21, 35, 55, 2.2, 5.0, 6, 7.5), () -> house(o), n -> {
-            if (n == 24) try { Class.forName("ru.zubr.ruins.Ruins").getMethod("topple", net.minecraft.server.level.ServerLevel.class, BlockPos.class, int.class).invoke(null, w, o.offset(6, 0, 0), 32); } catch (Exception x) { throw new RuntimeException(x); }
+        scene(l, "s5", 6, false, orbit(18, 21, 35, 52, 2.2, 4.6, 6, 6), () -> house(o), n -> {
+            if (n == 20) try { Class.forName("ru.zubr.ruins.Ruins").getMethod("topple", net.minecraft.server.level.ServerLevel.class, BlockPos.class, int.class).invoke(null, w, o.offset(6, 0, 0), 32); } catch (Exception x) { throw new RuntimeException(x); }
         });
         // 6. Кто не спрятался
         scene(l, "s6", 7, false, orbit(13, 12, 24, 44, 2.6, 2.4, 2.4, 7), () -> { table(o); for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) w.setBlock(o.offset(x, 6, z), st(Blocks.STONE_BRICKS), 2); }, n -> {
             if (n == 1) for (int[] q : new int[][]{{0, 0}, {2, 1}, {-2, 1}, {1, -2}, {-1, 2}, {-1, -2}, {2, -1}}) cmd("summon husk " + (o.getX() + q[0] + .5) + " " + o.getY() + " " + (o.getZ() + q[1] + .5) + " {NoAI:1b,PersistenceRequired:1b,Rotation:[-55f,0f]}");
             if (n == 44) for (int x = -3; x <= 3; x += 6) for (int z = -3; z <= 3; z += 6) w.destroyBlock(o.offset(x, 1, z), false);
         });
-        l.removeIf(x -> x.name().matches("s[124](-.*)?"));
+        l.removeIf(x -> x.name().matches("s[1246](-.*)?"));
         return l;
     }
 
