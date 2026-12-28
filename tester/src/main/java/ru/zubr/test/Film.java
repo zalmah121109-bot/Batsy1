@@ -80,7 +80,7 @@ final class Film {
     static void scene(List<Step> l, String name, double sec, boolean withHud, DoubleFunction<double[]> path, Runnable build, IntConsumer act) {
         l.add(new Step(name + "-build", 30, 12, () -> { cmd("ruin off"); cmd("kill @e[type=!player]"); p.setGameMode(GameType.CREATIVE); p.getAbilities().flying = true; p.onUpdateAbilities(); p.getInventory().clearContent(); cam = path; hud = withHud; speed = 1; flat(o, 27); build.run(); }, n -> null));
         l.add(new Step(name + "-wait", 20, 50, () -> { cmd("kill @e[type=!player]"); cmd("ruin on"); }, n -> null));
-        l.add(new Step(name, 100000, 0, () -> { frame = 0; total = (int) (sec * FPS); rec = name; ready = true; }, n -> { act.accept(n); return rec == null ? "ok" : null; }));
+        l.add(new Step(name, 100000, 0, () -> { frame = 0; total = (int) (sec * FPS); rec = name; ready = true; }, n -> { double[] c = path.apply(Math.min(sec, frame / (double) FPS)); p.setPos(o.getX() + .5 + c[0] * .8, o.getY() + Math.max(1, c[1] - 1.6), o.getZ() + .5 + c[2] * .8); act.accept(n); return rec == null ? "ok" : null; }));
     }
 
     static void swing() { Minecraft mc = Minecraft.getInstance(); mc.execute(() -> mc.player.swing(InteractionHand.MAIN_HAND)); }
@@ -95,10 +95,11 @@ final class Film {
         List<Step> l = new ArrayList<>();
         l.add(new Step("0-load", 100, 100, () -> { p.setGameMode(GameType.CREATIVE); clear(); w.setDayTime(3300); o = biome("plains"); tp(o.above(6), 0, 0); }, n -> null));
         // 1. Опоры и уровень
-        scene(l, "s1", 9, false, orbit(15, 13, 28, 48, 4.2, 3.2, 3.6, 8.5), () -> table(o), n -> {
-            if (n == 16 || n == 70) log("gauge " + p.gameMode.useItemOn(p, w, new net.minecraft.world.item.ItemStack(ru("spirit_level")), InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(o.above(5)), Direction.UP, o.above(5), false)));
-            if (n == 62) w.destroyBlock(o.offset(3, 1, 3), false);
-            if (n == 108) { w.destroyBlock(o.offset(3, 1, -3), false); w.destroyBlock(o.offset(-3, 1, 3), false); w.destroyBlock(o.offset(-3, 1, -3), false); }
+        scene(l, "s1", 9.5, false, orbit(15, 13, 28, 48, 4.2, 3.2, 3.6, 8.5), () -> table(o), n -> {
+            if (n == 1) p.setItemInHand(InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(ru("spirit_level")));
+            if (n == 16 || n == 76) log("gauge " + p.gameMode.useItemOn(p, w, p.getMainHandItem(), InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(o.above(5)), Direction.UP, o.above(5), false)));
+            if (n == 64) w.destroyBlock(o.offset(3, 1, 3), false);
+            if (n == 118) { w.destroyBlock(o.offset(3, 1, -3), false); w.destroyBlock(o.offset(-3, 1, 3), false); w.destroyBlock(o.offset(-3, 1, -3), false); }
         });
         // 2. Кувалда от первого лица
         scene(l, "s2", 9, true, t -> { double b = ease(t, 3.6, 5.4), y = ease(t, 4.2, 6.0), s = ease(t, 1.1, 1.7) + ease(t, 2.1, 2.7); return new double[]{mix(9.2, 17.5, b), 1.62, mix(3.2 - s * 2.6, 3.5, b), mix(6, 2, b), mix(1.3, 6.5, y), mix(4 - s * 3, 0, b)}; },
@@ -118,7 +119,6 @@ final class Film {
             if (n == 26) speed = .4;
             if (n == 62) speed = 1;
         });
-        l.removeIf(x -> x.name().matches("s[235].*"));
         return l;
     }
 
