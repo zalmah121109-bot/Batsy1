@@ -1,0 +1,28 @@
+{
+ "variants": {
+  "layers=1": {
+   "model": "zubrearth:block/ash_2"
+  },
+  "layers=2": {
+   "model": "zubrearth:block/ash_4"
+  },
+  "layers=3": {
+   "model": "zubrearth:block/ash_6"
+  },
+  "layers=4": {
+   "model": "zubrearth:block/ash_8"
+  },
+  "layers=5": {
+   "model": "zubrearth:block/ash_10"
+  },
+  "layers=6": {
+   "model": "zubrearth:block/ash_12"
+  },
+  "layers=7": {
+   "model": "zubrearth:block/ash_14"
+  },
+  "layers=8": {
+   "model": "zubrearth:block/ash_block"
+  }
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "structures": [
+  {
+   "structure": "zubrearth:volcano",
+   "weight": 1
+  }
+ ],
+ "placement": {
+  "type": "minecraft:random_spread",
+  "spacing": 46,
+  "separation": 20,
+  "salt": 814223951
+ }
+}

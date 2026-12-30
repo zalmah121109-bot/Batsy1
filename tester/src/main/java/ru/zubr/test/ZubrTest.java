@@ -70,7 +70,7 @@ public class ZubrTest {
         if (done) return;
         if (p == null || p.isRemoved()) { var l = e.getServer().getPlayerList().getPlayers(); if (l.isEmpty()) return; p = l.get(0); w = p.serverLevel(); }
         if (++warm < 60) return;
-        if (steps == null) { steps = VIDEO ? Film.scenes() : LOOK ? ruinLook() : ruins(); cmd("gamerule doMobSpawning false"); cmd("gamerule doDaylightCycle false"); cmd("gamerule doWeatherCycle false"); cmd("gamerule sendCommandFeedback false"); cmd("gamerule doImmediateRespawn true"); log("world ready"); next(); }
+        if (steps == null) { steps = VIDEO ? Film.scenes() : LOOK ? ruinLook() : earth(); cmd("gamerule doMobSpawning false"); cmd("gamerule doDaylightCycle false"); cmd("gamerule doWeatherCycle false"); cmd("gamerule sendCommandFeedback false"); cmd("gamerule doImmediateRespawn true"); log("world ready"); next(); }
         if (idx >= steps.size()) { log("ALL DONE"); done = true; return; }
         Step s = steps.get(idx); w = p.serverLevel();
         if (t == 0) { p.setHealth(20); p.getFoodData().setFoodLevel(20); s.start.run(); from = frames; }
@@ -237,6 +237,27 @@ public class ZubrTest {
         return l;
     }
 
+    static String volcano() { try { return (String) Class.forName("ru.zubr.earth.Earth").getMethod("debug", ServerLevel.class, BlockPos.class).invoke(null, w, p.blockPosition()); } catch (Exception x) { throw new RuntimeException(x); } }
+    static int kinds(BlockPos c, int r, int y0, int y1, net.minecraft.world.level.block.Block... b) { int k = 0; List<net.minecraft.world.level.block.Block> l = List.of(b); for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) for (int y = y0; y <= y1; y++) if (l.contains(w.getBlockState(c.offset(x, y, z)).getBlock())) k++; return k; }
+    static net.minecraft.world.level.block.Block ash() { return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("zubrearth", "ash")); }
+    static double walk;
+    static List<Step> earth() {
+        List<Step> l = new ArrayList<>();
+        l.add(new Step("q-prepare", 100, 0, () -> { p.setGameMode(GameType.CREATIVE); clear(); w.setDayTime(3000); o = biome("plains"); flat(o, 24); tp(o.offset(0, 0, -17), 0, -8); }, n -> null));
+        l.add(new Step("quake-1", 260, 0, () -> { house(o); whole = solid(o, 8, 0, 17); cmd("quake 1"); }, n -> n < 240 ? null : solid(o, 8, 0, 17) == whole ? "ok house intact" : "FAIL " + whole + " -> " + solid(o, 8, 0, 17)));
+        l.add(new Step("quake-3", 420, 0, () -> { p.getAbilities().flying = false; p.onUpdateAbilities(); start = p.position(); far = 0; cmd("quake 3"); }, n -> { far = Math.max(far, p.position().distanceTo(start)); return n < 400 ? null : (solid(o, 8, 0, 17) < whole && far > .3 ? "ok " : "FAIL ") + "house " + whole + " -> " + solid(o, 8, 0, 17) + " pushed " + far; }));
+        l.add(new Step("quake-5", 520, 0, () -> { cmd("kill @e[type=!player]"); flat(o, 24); p.connection.teleport(o.getX() + .5, o.getY(), o.getZ() + .5, 0, 20); }, n -> { if (n == 20) { house(o.offset(0, 0, 14)); whole = solid(o.offset(0, 0, 14), 8, 0, 17); cmd("quake 5"); } worst = Math.max(worst, w.getServer().getAverageTickTimeNanos() / 1000000); if (n == 200 || n == 420) SHOTS.add("logic-quake5-" + n);
+            if (n < 500) return null; int k = kinds(o, 24, -6, -2, Blocks.AIR, Blocks.CAVE_AIR), lava = kinds(o, 24, -34, -8, Blocks.LAVA, Blocks.MAGMA_BLOCK); return (k > 150 ? "ok" : "FAIL") + " crack " + k + " glowing floor " + lava + " house " + whole + " -> " + solid(o.offset(0, 0, 14), 8, 0, 17) + " tick " + worst; }));
+        l.add(new Step("volcano-grow", 460, 0, () -> { cmd("kill @e[type=!player]"); flat(o, 24); p.connection.teleport(o.getX() + .5, o.getY(), o.getZ() + .5, 0, -5); worst = 0; }, n -> { if (n == 10) cmd("volcano grow 1"); worst = Math.max(worst, w.getServer().getAverageTickTimeNanos() / 1000000); if (n == 150 || n == 300 || n == 440) SHOTS.add("logic-grow-" + n); if (n % 100 == 0) log("volcano " + n + " " + volcano()); return n > 445 ? volcano().startsWith("2") ? "ok " + volcano() + " tick " + worst : "FAIL " + volcano() : null; }));
+        l.add(new Step("volcano-erupt", 760, 0, () -> { far = 0; worst = 0; }, n -> { far = Math.max(far, count("zubrearth.bomb")); worst = Math.max(worst, w.getServer().getAverageTickTimeNanos() / 1000000); if (n == 270 || n == 330 || n == 450 || n == 740) SHOTS.add("logic-erupt-" + n); if (n % 150 == 0) log("volcano " + n + " " + volcano()); if (n < 750) return null;
+            int a = kinds(p.blockPosition(), 30, -4, 12, ash()); return (volcano().startsWith("3") && far > 2 && a > 20 && !volcano().contains("hot 0 ") ? "ok " : "FAIL ") + volcano() + " bombs " + far + " ash " + a + " tick " + worst; }));
+        l.add(new Step("volcano-cool", 2400, 0, () -> cmd("volcano calm"), n -> { if (n % 400 == 0) log("volcano " + n + " " + volcano()); return volcano().startsWith("1 ") ? "ok cooled after " + n : n > 2380 ? "FAIL " + volcano() : null; }));
+        l.add(new Step("seismograph", 40, 0, () -> { p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("zubrearth", "seismograph")))); log("seismo " + p.gameMode.useItem(p, w, p.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND)); SHOTS.add("logic-seismo"); }, n -> null));
+        l.add(new Step("volcano-natural", 700, 0, () -> { long a = System.nanoTime(); BlockPos v = w.findNearestMapStructure(net.minecraft.tags.TagKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath("zubrearth", "volcanoes")), p.blockPosition(), 60, false); log("natural " + v + " in " + (System.nanoTime() - a) / 1000000 + " ms"); need(v != null, "none"); o = v; p.connection.teleport(v.getX() + 62, 110, v.getZ() + 10, 100, 12); p.getAbilities().flying = true; p.onUpdateAbilities(); },
+            n -> { if (n == 600) SHOTS.add("logic-natural"); if (n < 690) return null; int k = kinds(new BlockPos(o.getX(), 90, o.getZ()), 30, -30, 60, Blocks.SMOOTH_BASALT, Blocks.BASALT, Blocks.BLACKSTONE); return k > 3000 && volcano().startsWith("1 ") ? "ok rock " + k + " " + volcano() : "FAIL rock " + k + " " + volcano(); }));
+        l.add(new Step("quake-far-ruins", 60, 0, () -> { cmd("disasters off"); cmd("quake 5"); }, n -> null));
+        return l;
+    }
     static Entity it;
     static boolean wreck(Entity e) { try { return (boolean) e.getClass().getMethod("isWreck").invoke(e); } catch (Exception x) { throw new RuntimeException(x); } }
     static Entity one(String n) { for (Entity e : w.getAllEntities()) if (e.getType().toString().contains(n)) return e; return null; }

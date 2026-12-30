@@ -54,6 +54,7 @@ public final class Ruins {
         long blast = Long.MIN_VALUE / 2;
         /** Следующая проверка идёт после падения набок: пень оно не расшатывает. */
         boolean calm;
+        long tremor = Long.MIN_VALUE / 2;
     }
 
     private static final Map<ServerLevel, Site> SITES = new WeakHashMap<>();
@@ -132,7 +133,7 @@ public final class Ruins {
             boolean calm = s.calm;
             s.calm = false;
             int n = gone.size();
-            check(level, s, gone, now, calm ? 1.0F : s.quake > 0 ? 0.4F : n < 3 ? 1.0F : Math.max(0.36F, 1.0F - n * 0.06F));
+            check(level, s, gone, now, calm ? 1.0F : s.quake > 0 || now - s.tremor <= 2 ? 0.4F : n < 3 ? 1.0F : Math.max(0.36F, 1.0F - n * 0.06F));
         }
         s.careful.clear();
         if (!s.landed.isEmpty()) settle(level, s, now);
@@ -462,14 +463,18 @@ public final class Ruins {
         if (s.quake % 4 == 0) shake(level, mid, 0.55F);
         for (int i = 0; i < 45; i++) {
             BlockPos p = s.center.offset(r.nextInt(57) - 28, -8, r.nextInt(57) - 28);
-            if (!level.isLoaded(p)) continue;
-            // Выбивает нижний блок стены или столба
-            for (int y = 0; y < 26; y++, p = p.above()) {
-                BlockState st = level.getBlockState(p);
-                if (Matter.of(st) <= 0 || Matter.of(level.getBlockState(p.below())) != Matter.GROUND || Matter.of(level.getBlockState(p.above())) <= 0) continue;
-                if (r.nextInt(4) == 0) for (int k = 0; k <= r.nextInt(3); k++) level.destroyBlock(p.above(k), false);
-                break;
-            }
+            knock(level, r, p);
+        }
+    }
+
+    /** Поднимается от p и выбивает первый нижний блок стены или столба. */
+    private static void knock(ServerLevel level, RandomSource r, BlockPos p) {
+        if (!level.isLoaded(p)) return;
+        for (int y = 0; y < 30; y++, p = p.above()) {
+            BlockState st = level.getBlockState(p);
+            if (Matter.of(st) <= 0 || Matter.of(level.getBlockState(p.below())) != Matter.GROUND || Matter.of(level.getBlockState(p.above())) <= 0) continue;
+            if (r.nextInt(4) == 0) for (int k = 0; k <= r.nextInt(3); k++) level.destroyBlock(p.above(k), false);
+            return;
         }
     }
 
@@ -504,6 +509,14 @@ public final class Ruins {
                         .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 120)).executes(c -> startQuake(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "seconds")))))
                 .then(Commands.literal("on").executes(c -> toggle(c.getSource(), true)))
                 .then(Commands.literal("off").executes(c -> toggle(c.getSource(), false))));
+    }
+
+    /** Толчок со стороны: tries раз ищет опору рядом с at и выбивает её. */
+    public static void tremor(ServerLevel level, BlockPos at, int radius, int tries) {
+        if (!level.getGameRules().getBoolean(ZubrRuins.RULE)) return;
+        RandomSource r = level.random;
+        site(level).tremor = level.getGameTime();
+        for (int i = 0; i < tries; i++) knock(level, r, at.offset(r.nextInt(radius * 2 + 1) - radius, -10, r.nextInt(radius * 2 + 1) - radius));
     }
 
     private static int startQuake(ServerPlayer p, int seconds) {

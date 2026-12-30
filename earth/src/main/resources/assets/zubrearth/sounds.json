@@ -1,0 +1,36 @@
+{
+ "rumble": {
+  "subtitle": "subtitles.zubrearth.rumble",
+  "sounds": [
+   "zubrearth:rumble_1",
+   "zubrearth:rumble_2"
+  ]
+ },
+ "boom": {
+  "subtitle": "subtitles.zubrearth.boom",
+  "sounds": [
+   "zubrearth:boom_1",
+   "zubrearth:boom_2"
+  ]
+ },
+ "whistle": {
+  "subtitle": "subtitles.zubrearth.whistle",
+  "sounds": [
+   "zubrearth:whistle_1",
+   "zubrearth:whistle_2"
+  ]
+ },
+ "roar": {
+  "subtitle": "subtitles.zubrearth.roar",
+  "sounds": [
+   "zubrearth:roar_1",
+   "zubrearth:roar_2"
+  ]
+ },
+ "split": {
+  "subtitle": "subtitles.zubrearth.split",
+  "sounds": [
+   "zubrearth:split_1"
+  ]
+ }
+}
