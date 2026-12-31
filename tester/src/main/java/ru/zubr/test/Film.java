@@ -33,7 +33,7 @@ final class Film {
 
     static void init() {
         NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre e) -> aim());
-        NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Post e) -> { try { shoot(); } catch (Exception x) { throw new RuntimeException(x); } });
+        NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Post e) -> { try { shoot(); } catch (Throwable x) { x.printStackTrace(System.out); log("FAIL film " + x); System.out.flush(); Runtime.getRuntime().halt(1); } });
         NeoForge.EVENT_BUS.addListener((PlaySoundSourceEvent e) -> {
             if (rec == null || !ready) return;
             var s = e.getSound(); var c = Minecraft.getInstance().gameRenderer.getMainCamera(); Vec3 d = new Vec3(s.getX(), s.getY(), s.getZ()).subtract(c.getPosition());
@@ -85,7 +85,8 @@ final class Film {
             for (var m : manager.getClass().getMethods()) { if (m.getName().equals("updateChunks") && m.getParameterCount() == 1) update = m; if (m.getName().equals("uploadChunks") && m.getParameterCount() == 0) upload = m; }
             log("drain " + update + " " + upload);
         }
-        update.invoke(manager, true); upload.invoke(manager);
+        Class<?> dev = Class.forName("net.caffeinemc.mods.sodium.client.gl.device.RenderDevice"); dev.getMethod("enterManagedCode").invoke(null);
+        try { update.invoke(manager, true); upload.invoke(manager); } finally { dev.getMethod("exitManagedCode").invoke(null); }
     }
 
     static boolean lag() { for (int i = 0; i + 1 < heavy.length; i += 2) if (frame >= heavy[i] && frame <= heavy[i + 1]) return true; return false; }
