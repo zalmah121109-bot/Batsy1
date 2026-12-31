@@ -32,7 +32,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @Mod(value = "zubrtest", dist = Dist.CLIENT)
 public class ZubrTest {
     record Step(String name, int ticks, int frames, Runnable start, IntFunction<String> tick) {}
-    static final boolean LOOK = "look".equals(System.getProperty("zubr.mode"));
+    static final boolean LAVA = System.getProperty("zubr.mode", "").startsWith("lava"), LOOK = LAVA || "look".equals(System.getProperty("zubr.mode"));
     static final boolean VIDEO = "video".equals(System.getProperty("zubr.mode"));
     static final Deque<String> SHOTS = new ConcurrentLinkedDeque<>();
     static volatile int frames; static int from; static long f0; static int fn;
@@ -70,7 +70,7 @@ public class ZubrTest {
         if (done) return;
         if (p == null || p.isRemoved()) { var l = e.getServer().getPlayerList().getPlayers(); if (l.isEmpty()) return; p = l.get(0); w = p.serverLevel(); }
         if (++warm < 60) return;
-        if (steps == null) { steps = VIDEO ? Film.scenes() : LOOK ? ruinLook() : earth(); cmd("gamerule doMobSpawning false"); cmd("gamerule doDaylightCycle false"); cmd("gamerule doWeatherCycle false"); cmd("gamerule sendCommandFeedback false"); cmd("gamerule doImmediateRespawn true"); log("world ready"); next(); }
+        if (steps == null) { steps = VIDEO ? Film.scenes() : LAVA ? lava() : LOOK ? ruinLook() : earth(); cmd("gamerule doMobSpawning false"); cmd("gamerule doDaylightCycle false"); cmd("gamerule doWeatherCycle false"); cmd("gamerule sendCommandFeedback false"); cmd("gamerule doImmediateRespawn true"); log("world ready"); next(); }
         if (idx >= steps.size()) { log("ALL DONE"); done = true; return; }
         Step s = steps.get(idx); w = p.serverLevel();
         if (t == 0) { p.setHealth(20); p.getFoodData().setFoodLevel(20); s.start.run(); from = frames; }
@@ -237,6 +237,18 @@ public class ZubrTest {
         return l;
     }
 
+    static List<Step> lava() {
+        List<Step> l = new ArrayList<>();
+        l.add(new Step("0-load", 100, 100, () -> { p.setGameMode(GameType.CREATIVE); clear(); w.setDayTime(4000); o = biome("plains"); flat(o, 16); p.getAbilities().flying = true; p.onUpdateAbilities(); tp(o.offset(0, 5, -8), 0, 35); }, n -> null));
+        l.add(shot("1-" + System.getProperty("zubr.mode"), () -> {
+            for (int x = -7; x <= -4; x++) for (int z = 0; z <= 3; z++) { w.setBlock(o.offset(x, -1, z), st(Blocks.LAVA), 3); w.setBlock(o.offset(x, -2, z), st(Blocks.STONE), 3); }
+            for (int x = -1; x <= 1; x++) for (int z = 0; z <= 3; z++) w.setBlock(o.offset(x, -1, z), st(Blocks.MAGMA_BLOCK), 3);
+            w.setBlock(o.offset(5, 2, 2), st(Blocks.STONE), 3); w.setBlock(o.offset(5, 3, 2), st(Blocks.LAVA), 3);
+            for (int x = 7; x <= 9; x++) w.setBlock(o.offset(x, 0, -1), st(Blocks.GLASS), 3);
+        }));
+        l.add(new Step("2-" + System.getProperty("zubr.mode"), 200, 60, () -> {}, n -> null));
+        return l;
+    }
     static String volcano() { try { return (String) Class.forName("ru.zubr.earth.Earth").getMethod("debug", ServerLevel.class, BlockPos.class).invoke(null, w, p.blockPosition()); } catch (Exception x) { throw new RuntimeException(x); } }
     static int kinds(BlockPos c, int r, int y0, int y1, net.minecraft.world.level.block.Block... b) { int k = 0; List<net.minecraft.world.level.block.Block> l = List.of(b); for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) for (int y = y0; y <= y1; y++) if (l.contains(w.getBlockState(c.offset(x, y, z)).getBlock())) k++; return k; }
     static net.minecraft.world.level.block.Block ash() { return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("zubrearth", "ash")); }

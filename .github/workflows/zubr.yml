@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      matrix: { mode: [logic, video] }
+      matrix: { mode: [lavaA, lavaB, lavaC, lavaD] }
     env:
       MODE: ${{ matrix.mode }}
       ALSOFT_DRIVERS: "null"
@@ -63,8 +63,10 @@ jobs:
           if [ $MODE != logic ]; then
             get() { u=$(curl -sf -G "https://api.modrinth.com/v2/project/$1/version" --data-urlencode 'loaders=["neoforge"]' --data-urlencode 'game_versions=["1.21.1"]' | jq -r "[.[]|select(.version_number|contains(\"$2\"))][0].files[0].url"); echo "$1 $u"; curl -sfL -o run/mods/$1.jar "$u"; }
             get sodium 0.6.13; get iris 1.8.12
+            case $MODE in lavaC) sed -i '/^layer\./d' ../shader/shaders/block.properties;; lavaD) sed -i 's/if (col.a < 0.1) discard;/if (blockId == 10042) col = vec4(1.0,0.0,1.0,1.0);/' ../shader/shaders/program/gbuffers_solid.glsl;; esac
             (cd ../shader && zip -qr ../tester/run/shaderpacks/ZubrShaders.zip shaders); cp ../ZubrTextures.zip run/resourcepacks/
             printf 'enableShaders=true\nshaderPack=ZubrShaders.zip\n' > run/config/iris.properties
+            [ $MODE = lavaB ] && sed -i 's/enableShaders=true/enableShaders=false/' run/config/iris.properties || true
             RP='resourcePacks:["vanilla","mod_resources","file/ZubrTextures.zip"]'; RD=8
           else RP='resourcePacks:["vanilla","mod_resources"]'; RD=6; fi
           printf "onboardAccessibility:false\npauseOnLostFocus:false\ntutorialStep:none\nrenderDistance:$RD\nsimulationDistance:6\ngraphicsMode:1\nmaxFps:40\nenableVsync:false\nskipMultiplayerWarning:true\nsoundCategory_music:0.0\noverrideWidth:1280\noverrideHeight:720\n$RP\n" > run/options.txt
