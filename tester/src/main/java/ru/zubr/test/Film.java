@@ -28,7 +28,7 @@ final class Film {
     /** Камера от времени сцены в секундах: x y z глаза и точка взгляда, всё от центра площадки. */
     static volatile DoubleFunction<double[]> cam;
     static volatile String rec; static volatile int frame, total; static volatile boolean hud, ready;
-    static int extra; static boolean level = true; static volatile int[] heavy = {0, 0};
+    static int extra, stale; static boolean level = true; static volatile int[] heavy = {0, 0};
     static Process ff; static OutputStream pipe;
 
     static void init() {
@@ -59,6 +59,9 @@ final class Film {
         if (clock == 0) return;
         // Во время обвала после каждого тика даём кадры впустую, часы стоят: иначе перерисовка чанков не поспевает
         if (extra > 0) { extra--; return; }
+        // Пока видимые куски мира не перестроены, часы стоят
+        if (rec != null && ready && stale < 6 && !Minecraft.getInstance().levelRenderer.hasRenderedAllSections()) { stale++; Thread.sleep(120); return; }
+        stale = 0;
         long was = clock / 50_000_000L; clock += (long) (1e9 / FPS * speed);
         if (rec != null && ready && clock / 50_000_000L != was && lag()) extra = 3;
         if (rec == null || !ready) return;
@@ -75,7 +78,7 @@ final class Film {
     }
 
     static boolean lag() { for (int i = 0; i + 1 < heavy.length; i += 2) if (frame >= heavy[i] && frame <= heavy[i + 1]) return true; return false; }
-    static final Map<String, int[]> HEAVY = Map.of("e0", new int[]{30, 130}, "v0", new int[]{95, 165}, "v1", new int[]{28, 40, 88, 130}, "v2", new int[]{24, 34, 62, 92}, "v3", new int[]{20, 120}, "v4", new int[]{60, 100, 130, 170, 200, 240});
+    static final Map<String, int[]> HEAVY = Map.of("v0", new int[]{95, 165}, "v1", new int[]{28, 40, 88, 130}, "v2", new int[]{24, 34, 62, 92}, "v3", new int[]{20, 120}, "v4", new int[]{60, 100, 130, 170, 200, 240});
     static double ease(double t, double a, double b) { double k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); }
     static double mix(double a, double b, double k) { return a + (b - a) * k; }
     /** Облёт вокруг точки взгляда. */
@@ -151,13 +154,13 @@ final class Film {
         });
         l.removeIf(x -> x.name().startsWith("v"));
         // Стихии: толчок с разломом, рождение вулкана, извержение, лава, ночь
-        scene(l, "e0", 9, false, orbit(30, 27, 40, 56, 15, 12, 3, 9), () -> { house(o.offset(-8, 0, -6)); tower(o.offset(9, 0, -12), 14, Blocks.BRICKS, Blocks.DARK_OAK_PLANKS); tower(o.offset(-14, 0, 12), 11, Blocks.STONE_BRICKS, Blocks.SPRUCE_PLANKS); }, n -> { if (n == 8) { p.setPos(o.getX() + .5, o.getY(), o.getZ() + .5); cmd("quake 5"); } });
-        DoubleFunction<double[]> far = t -> new double[]{mix(-10, 6, ease(t, 0, 9)), 9, -14, 0, 20, 71};
+        scene(l, "e0", 11, false, orbit(30, 27, 40, 58, 15, 12, 3, 11), () -> { house(o.offset(-8, 0, -6)); tower(o.offset(9, 0, -12), 14, Blocks.BRICKS, Blocks.DARK_OAK_PLANKS); tower(o.offset(-14, 0, 12), 11, Blocks.STONE_BRICKS, Blocks.SPRUCE_PLANKS); }, n -> { if (n == 8) { p.setPos(o.getX() + .5, o.getY(), o.getZ() + .5); cmd("quake 5"); } });
+        DoubleFunction<double[]> far = t -> new double[]{mix(-14, -4, ease(t, 0, 8)), 9, 4, 0, 17, 71};
         scene(l, "e1", 8, false, far, () -> house(o.offset(14, 0, 8)), n -> { if (n == 1) speed = 2.7; if (n == 2) { p.setPos(o.getX() + .5, o.getY() + 1, o.getZ() + 12.5); p.setYRot(0); p.setXRot(-15); cmd("volcano grow 2"); } if (n % 100 == 0) log("volcano " + volcano()); });
         l.add(new Step("e-skip", 100000, 0, () -> { level = false; speed = 6; }, n -> { String[] v = volcano().split(" "); return v[0].equals("3") || v[0].equals("2") && Integer.parseInt(v[1]) <= 90 ? "ok " + volcano() : null; }));
-        scene(l, "e2", 10, false, t -> new double[]{mix(-6, 4, ease(t, 0, 10)), mix(8, 10, ease(t, 0, 10)), mix(2, -8, ease(t, 1, 5)), 0, mix(32, 42, ease(t, 1, 5)), 71}, () -> {}, n -> { if (n % 60 == 0) log("volcano " + volcano()); });
+        scene(l, "e2", 10, false, t -> new double[]{mix(-10, -4, ease(t, 0, 10)), mix(8, 10, ease(t, 0, 10)), mix(12, 0, ease(t, 1, 5)), 0, mix(28, 38, ease(t, 1, 5)), 71}, () -> {}, n -> { if (n % 60 == 0) log("volcano " + volcano()); });
         scene(l, "e3", 9, false, t -> new double[]{mix(-26, -20, ease(t, 0, 9)), mix(17, 13, ease(t, 0, 9)), 16, 2, 9, 42}, () -> {}, n -> { if (n % 60 == 0) log("volcano " + volcano()); });
-        scene(l, "e4", 8, false, t -> new double[]{mix(24, 16, ease(t, 0, 8)), 7, -18, 0, 26, 71}, () -> w.setDayTime(14200), n -> { if (n % 60 == 0) log("volcano " + volcano()); });
+        scene(l, "e4", 8, false, t -> new double[]{mix(-16, -8, ease(t, 0, 8)), 9, 6, 0, 28, 71}, () -> w.setDayTime(14200), n -> { if (n % 60 == 0) log("volcano " + volcano()); });
         return l;
     }
 

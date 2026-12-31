@@ -80,7 +80,7 @@ final class Quake {
         float force = Math.min(1.0F, t / 12.0F) * Math.min(1.0F, (length - t) / 35.0F);
         if (t % 70 == 0) level.playSound(null, center, ZubrEarth.RUMBLE.get(), SoundSource.AMBIENT, 2.0F + power, 1.05F - power * 0.06F);
         if (t % 3 == 0) Earth.shake(level, mid, (0.18F + power * 0.20F) * force, radius());
-        if (power >= 2) RuinsLink.tremor(level, center, 20 + power * 5, (int) (force * (power - 1) * (power - 1) * 7));
+        if (power >= 2) RuinsLink.tremor(level, center, 20 + power * 5, (int) (force * (power - 1) * (power - 1) * (power >= 4 ? 14 : 7)));
         stumble(level, r, force);
         if (t % 2 == 0) dust(level, r, force);
         if (t > 14 && opened < crack.size()) {

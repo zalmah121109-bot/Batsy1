@@ -246,7 +246,11 @@ public class ZubrTest {
             w.setBlock(o.offset(5, 2, 2), st(Blocks.STONE), 3); w.setBlock(o.offset(5, 3, 2), st(Blocks.LAVA), 3);
             for (int x = 7; x <= 9; x++) w.setBlock(o.offset(x, 0, -1), st(Blocks.GLASS), 3);
         }));
-        l.add(new Step("2-" + System.getProperty("zubr.mode"), 200, 60, () -> {}, n -> null));
+        String m = System.getProperty("zubr.mode");
+        l.add(new Step("2-near-" + m, 200, 60, () -> { w.setBlock(o.offset(5, 3, 2), st(Blocks.AIR), 3); for (int z : new int[]{8, 20, 35, 55}) for (int x = -3; x <= 3; x++) for (int d = 0; d < 4; d++) { BlockPos g = ground(o.getX() + x, o.getZ() + z + d).below(); w.setBlock(g, st(Blocks.LAVA), 3); w.setBlock(g.below(), st(Blocks.STONE), 3); } p.connection.teleport(o.getX() + .5, o.getY() + 14, o.getZ() - 6, 0, 25); }, n -> null));
+        l.add(new Step("3-grow-" + m, 700, 60, () -> { p.connection.teleport(o.getX() + .5, o.getY() + 14, o.getZ() - 6, 0, 5); p.setXRot(-10); p.setYRot(0); cmd("volcano grow 1"); }, n -> null));
+        l.add(new Step("4-erupt-" + m, 260, 60, () -> {}, n -> null));
+        l.add(new Step("5-erupt-" + m, 300, 60, () -> p.connection.teleport(o.getX() + 14, o.getY() + 12, o.getZ() + 4, 20, 25), n -> null));
         return l;
     }
     static String volcano() { try { return (String) Class.forName("ru.zubr.earth.Earth").getMethod("debug", ServerLevel.class, BlockPos.class).invoke(null, w, p.blockPosition()); } catch (Exception x) { throw new RuntimeException(x); } }

@@ -230,7 +230,7 @@ final class Volcano {
     private void erupt(ServerLevel level, RandomSource r) {
         int all = 500 + power * 350;
         double k = Math.min(1.0D, timer / (all * 0.35D)); // под конец слабеет
-        for (int i = 0; i < 2; i++) if (r.nextDouble() < 0.35D + k * 0.65D) Earth.particle(level, ZubrEarth.PLUME.get(), mouth(r), new Vec3(r.nextGaussian() * 0.05D, 0.35D + r.nextDouble() * 0.35D * k, r.nextGaussian() * 0.05D));
+        for (int i = 0; i < 4; i++) if (r.nextDouble() < 0.35D + k * 0.65D) Earth.particle(level, ZubrEarth.PLUME.get(), mouth(r), new Vec3(r.nextGaussian() * 0.06D, 0.30D + r.nextDouble() * 0.35D * k, r.nextGaussian() * 0.05D));
         for (int i = 0; i < 5 * k; i++) Earth.particle(level, ZubrEarth.EMBER.get(), mouth(r), new Vec3(r.nextGaussian() * 0.17D, 0.5D + r.nextDouble() * 0.8D * (0.5D + k), r.nextGaussian() * 0.17D));
         if (timer % 4 == 0) Earth.shake(level, Vec3.atCenterOf(top()), (float) (0.12D + 0.22D * k), 110.0D);
         if (timer % 90 == 0) level.playSound(null, top(), ZubrEarth.ROAR.get(), SoundSource.BLOCKS, (float) (4.0D + 5.0D * k), 0.8F + r.nextFloat() * 0.2F);
@@ -326,7 +326,7 @@ final class Volcano {
         for (ServerPlayer p : level.players()) {
             double d = Math.hypot(p.getX() - cone.x(), p.getZ() - cone.z());
             if (d > 130.0D) continue;
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 9; i++) {
                 int x = p.getBlockX() + r.nextInt(65) - 32, z = p.getBlockZ() + r.nextInt(65) - 32;
                 double c = Math.hypot(x - cone.x(), z - cone.z());
                 if (c < cone.crater() + 3 || !level.isLoaded(new BlockPos(x, 0, z))) continue;
@@ -342,7 +342,7 @@ final class Volcano {
         timer++;
         if (timer % 30 == 0 && lava > cone.lake()) fill(level, lava - 1);
         if (r.nextInt(6) == 0) Earth.particle(level, ZubrEarth.PLUME.get(), mouth(r), new Vec3(0.02D, 0.14D, 0.0D));
-        for (int i = 0; i < 4 && timer > 60 && !hot.isEmpty(); i++) {
+        for (int i = 0; i < 1 + hot.size() / 700 && timer > 60 && !hot.isEmpty(); i++) {
             int at = r.nextInt(hot.size());
             BlockPos p = BlockPos.of(hot.getLong(at));
             BlockState s = level.getBlockState(p);

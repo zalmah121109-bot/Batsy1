@@ -24,11 +24,11 @@ class SmokeParticle extends TextureSheetParticle {
         gravity = 0.0F;
         friction = 1.0F;
         double fast = Math.min(1.0D, dy / 0.4D);
-        lifetime = column ? 70 + (int) (fast * 110) + random.nextInt(40) : 45 + random.nextInt(35);
-        first = column ? 0.7F + (float) fast * 1.3F : 1.4F;
-        full = column ? 2.2F + (float) fast * 6.5F + random.nextFloat() * 2.0F : 3.6F + random.nextFloat() * 1.8F;
-        thick = column ? 0.80F : 0.72F;
-        grey = column ? 0.13F + random.nextFloat() * 0.10F : 0.34F + random.nextFloat() * 0.14F;
+        lifetime = column ? 70 + (int) (fast * 130) + random.nextInt(40) : 45 + random.nextInt(35);
+        first = column ? 0.7F + (float) fast * 1.9F : 1.4F;
+        full = column ? 2.2F + (float) fast * 9.0F + random.nextFloat() * 3.0F : 3.6F + random.nextFloat() * 1.8F;
+        thick = column ? 0.80F + (float) fast * 0.15F : 0.80F;
+        grey = column ? 0.08F + random.nextFloat() * 0.09F : 0.34F + random.nextFloat() * 0.14F;
         turn = (random.nextFloat() - 0.5F) * 0.025F;
         roll = oRoll = random.nextFloat() * Mth.TWO_PI;
         quadSize = first;
@@ -38,7 +38,7 @@ class SmokeParticle extends TextureSheetParticle {
     }
 
     private void heat() {
-        float h = Mth.clamp(1.0F - age / 16.0F, 0.0F, 1.0F);
+        float h = Mth.clamp(1.0F - age / 20.0F, 0.0F, 1.0F);
         setColor(Mth.lerp(h, grey, 1.0F), Mth.lerp(h * h, grey * 0.97F, 0.42F), Mth.lerp(h * h * h, grey * 0.95F, 0.10F));
     }
 
