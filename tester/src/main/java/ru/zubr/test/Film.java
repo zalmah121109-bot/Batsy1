@@ -58,12 +58,10 @@ final class Film {
     static void shoot() throws Exception {
         if (clock == 0) return;
         // Во время обвала после каждого тика даём кадры впустую, часы стоят: иначе перерисовка чанков не поспевает
+        if (rec != null && ready) drain();
         if (extra > 0) { extra--; return; }
-        // Пока видимые куски мира не перестроены, часы стоят
-        if (rec != null && ready && stale < 6 && !Minecraft.getInstance().levelRenderer.hasRenderedAllSections()) { stale++; Thread.sleep(120); return; }
-        stale = 0;
         long was = clock / 50_000_000L; clock += (long) (1e9 / FPS * speed);
-        if (rec != null && ready && clock / 50_000_000L != was && lag()) extra = 3;
+        if (rec != null && ready && clock / 50_000_000L != was) extra = lag() ? 3 : 2;
         if (rec == null || !ready) return;
         Minecraft mc = Minecraft.getInstance();
         var t = mc.getMainRenderTarget(); int W = t.width / 2 * 2, H = t.height / 2 * 2;
@@ -75,6 +73,19 @@ final class Film {
             int[] px = img.getPixelsRGBA(); ByteBuffer b = ByteBuffer.allocate(px.length * 4).order(ByteOrder.LITTLE_ENDIAN); b.asIntBuffer().put(px); pipe.write(b.array());
         }
         if (++frame >= total) { pipe.close(); ff.waitFor(); pipe = null; ready = false; log("filmed " + rec + " " + frame); rec = null; }
+    }
+
+    static Object manager; static java.lang.reflect.Method update, upload; static boolean looked;
+    /** Перестраивает все изменённые куски мира сразу, не растягивая на много кадров. */
+    static void drain() throws Exception {
+        if (!looked) {
+            looked = true;
+            Class<?> c = Class.forName("net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer"); Object r = c.getMethod("instance").invoke(null);
+            for (var f : c.getDeclaredFields()) if (f.getType().getSimpleName().equals("RenderSectionManager")) { f.setAccessible(true); manager = f.get(r); }
+            for (var m : manager.getClass().getMethods()) { if (m.getName().equals("updateChunks") && m.getParameterCount() == 1) update = m; if (m.getName().equals("uploadChunks") && m.getParameterCount() == 0) upload = m; }
+            log("drain " + update + " " + upload);
+        }
+        update.invoke(manager, true); upload.invoke(manager);
     }
 
     static boolean lag() { for (int i = 0; i + 1 < heavy.length; i += 2) if (frame >= heavy[i] && frame <= heavy[i + 1]) return true; return false; }

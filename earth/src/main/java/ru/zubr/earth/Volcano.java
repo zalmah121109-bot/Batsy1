@@ -230,7 +230,7 @@ final class Volcano {
     private void erupt(ServerLevel level, RandomSource r) {
         int all = 500 + power * 350;
         double k = Math.min(1.0D, timer / (all * 0.35D)); // под конец слабеет
-        for (int i = 0; i < 4; i++) if (r.nextDouble() < 0.35D + k * 0.65D) Earth.particle(level, ZubrEarth.PLUME.get(), mouth(r), new Vec3(r.nextGaussian() * 0.06D, 0.30D + r.nextDouble() * 0.35D * k, r.nextGaussian() * 0.05D));
+        for (int i = 0; i < 6; i++) if (r.nextDouble() < 0.35D + k * 0.65D) Earth.particle(level, ZubrEarth.PLUME.get(), mouth(r), new Vec3(r.nextGaussian() * 0.06D, 0.30D + r.nextDouble() * 0.35D * k, r.nextGaussian() * 0.05D));
         for (int i = 0; i < 5 * k; i++) Earth.particle(level, ZubrEarth.EMBER.get(), mouth(r), new Vec3(r.nextGaussian() * 0.17D, 0.5D + r.nextDouble() * 0.8D * (0.5D + k), r.nextGaussian() * 0.17D));
         if (timer % 4 == 0) Earth.shake(level, Vec3.atCenterOf(top()), (float) (0.12D + 0.22D * k), 110.0D);
         if (timer % 90 == 0) level.playSound(null, top(), ZubrEarth.ROAR.get(), SoundSource.BLOCKS, (float) (4.0D + 5.0D * k), 0.8F + r.nextFloat() * 0.2F);
