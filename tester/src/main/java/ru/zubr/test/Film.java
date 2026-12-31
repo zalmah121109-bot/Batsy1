@@ -155,12 +155,12 @@ final class Film {
         l.removeIf(x -> x.name().startsWith("v"));
         // Стихии: толчок с разломом, рождение вулкана, извержение, лава, ночь
         scene(l, "e0", 11, false, orbit(30, 27, 40, 58, 15, 12, 3, 11), () -> { house(o.offset(-8, 0, -6)); tower(o.offset(9, 0, -12), 14, Blocks.BRICKS, Blocks.DARK_OAK_PLANKS); tower(o.offset(-14, 0, 12), 11, Blocks.STONE_BRICKS, Blocks.SPRUCE_PLANKS); }, n -> { if (n == 8) { p.setPos(o.getX() + .5, o.getY(), o.getZ() + .5); cmd("quake 5"); } });
-        DoubleFunction<double[]> far = t -> new double[]{mix(-14, -4, ease(t, 0, 8)), 9, 4, 0, 17, 71};
-        scene(l, "e1", 8, false, far, () -> house(o.offset(14, 0, 8)), n -> { if (n == 1) speed = 2.7; if (n == 2) { p.setPos(o.getX() + .5, o.getY() + 1, o.getZ() + 12.5); p.setYRot(0); p.setXRot(-15); cmd("volcano grow 2"); } if (n % 100 == 0) log("volcano " + volcano()); });
+        DoubleFunction<double[]> far = t -> new double[]{mix(-14, -4, ease(t, 0, 8)), 9, -4, 0, 17, -71};
+        scene(l, "e1", 8, false, far, () -> house(o.offset(14, 0, -8)), n -> { if (n == 1) speed = 2.7; if (n == 2) { p.setPos(o.getX() + .5, o.getY() + 1, o.getZ() - 11.5); p.setYRot(180); p.setXRot(-15); cmd("volcano grow 2"); } if (n % 100 == 0) log("volcano " + volcano()); });
         l.add(new Step("e-skip", 100000, 0, () -> { level = false; speed = 6; }, n -> { String[] v = volcano().split(" "); return v[0].equals("3") || v[0].equals("2") && Integer.parseInt(v[1]) <= 90 ? "ok " + volcano() : null; }));
-        scene(l, "e2", 10, false, t -> new double[]{mix(-10, -4, ease(t, 0, 10)), mix(8, 10, ease(t, 0, 10)), mix(12, 0, ease(t, 1, 5)), 0, mix(28, 38, ease(t, 1, 5)), 71}, () -> {}, n -> { if (n % 60 == 0) log("volcano " + volcano()); });
-        scene(l, "e3", 9, false, t -> new double[]{mix(-26, -20, ease(t, 0, 9)), mix(17, 13, ease(t, 0, 9)), 16, 2, 9, 42}, () -> {}, n -> { if (n % 60 == 0) log("volcano " + volcano()); });
-        scene(l, "e4", 8, false, t -> new double[]{mix(-16, -8, ease(t, 0, 8)), 9, 6, 0, 28, 71}, () -> w.setDayTime(14200), n -> { if (n % 60 == 0) log("volcano " + volcano()); });
+        scene(l, "e2", 10, false, t -> new double[]{mix(-10, -4, ease(t, 0, 10)), mix(8, 10, ease(t, 0, 10)), mix(-12, 0, ease(t, 1, 5)), 0, mix(28, 38, ease(t, 1, 5)), -71}, () -> {}, n -> { if (n % 60 == 0) log("volcano " + volcano()); });
+        scene(l, "e3", 9, false, t -> new double[]{mix(-26, -20, ease(t, 0, 9)), mix(17, 13, ease(t, 0, 9)), -16, 2, 9, -42}, () -> {}, n -> { if (n % 60 == 0) log("volcano " + volcano()); });
+        scene(l, "e4", 8, false, t -> new double[]{mix(-16, -8, ease(t, 0, 8)), 9, -6, 0, 28, -71}, () -> w.setDayTime(14200), n -> { if (n % 60 == 0) log("volcano " + volcano()); });
         return l;
     }
 

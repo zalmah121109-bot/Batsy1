@@ -21,6 +21,7 @@ void main() {
     vec3 pp = viewToPlayer(screenToView(uv, z));
     vec3 o = eyeOffset();
     vec3 ray = pp - o;
+    bool openSky = textureLod(depthtex1, uv, 0.0).r >= 1.0; // smoke against the sky must not glow brighter than the sky
     float dist = z >= 1.0 ? 1.0e4 : length(ray);
     vec3 dir = normalize(ray);
     float dither = ditherAt(gl_FragCoord.xy, 61);
@@ -81,10 +82,10 @@ void main() {
         open /= wsum;
         float halo = pow(saturate(cs), 7.0) * 0.024 + pow(saturate(cs), 40.0) * 0.045;
         float clear = cloudShadow(cameraPosition, lightDirW);
-        sum += lightCol * open * halo * VL_STRENGTH * clear * (0.35 + 0.65 * skyExposure()) * (z >= 1.0 ? 0.35 : 1.0);
+        sum += lightCol * open * halo * VL_STRENGTH * clear * (0.35 + 0.65 * skyExposure()) * (openSky ? 0.35 : 1.0);
     }
 #endif
-    if (z >= 1.0 && !water) sum *= mix(1.0, 0.38, day); // the sky already contains its own haze
+    if (openSky && !water) sum *= mix(1.0, 0.38, day); // the sky already contains its own haze
     outFog = vec4(finite(sum), T);
 #else
     float len = min(dist, far);
